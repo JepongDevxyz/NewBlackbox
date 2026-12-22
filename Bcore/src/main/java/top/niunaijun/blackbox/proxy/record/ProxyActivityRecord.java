@@ -30,38 +30,20 @@ public class ProxyActivityRecord {
     public static void saveStub(Intent shadow, Intent target, ActivityInfo activityInfo, IBinder activityRecord, int userId) {
         shadow.putExtra("_B_|_user_id_", userId);
         shadow.putExtra("_B_|_activity_info_", activityInfo);
-        // DevxyzClone 1.2.0 (ZiTanIOI 5e3fe85): primary channel is the token;
-        // the Intent body stays on the container binder so system_server never
-        // recursively unpacks guest Parcelables out of the proxy Intent.
-        String token = PendingTargetIntents.stash(target);
-        if (token != null) {
-            shadow.putExtra(KEY_TARGET_TOKEN, token);
-        } else {
-            // Fallback: stash unavailable (rare) - old Parcelable channel.
-            // Guest Parcelables may be lost in transit, but the launch
-            // still happens, exactly as pre-1.2.0.
-            DiagLog.log("pendingTarget stash null, Parcelable fallback cmp="
-                    + (target == null ? null : target.getComponent()));
-            shadow.putExtra(KEY_TARGET, target);
-        }
+        // DevxyzClone 1.2.1: REVERTED to the proven pre-1.2.0 Parcelable
+        // channel. The 1.2.0 token-primary delivery (ZiTanIOI 5e3fe85)
+        // broke guest launches on the Honor verdict ("lahat ayaw",
+        // 2026-12-23) — every clone failed, Muse included. The stash
+        // endpoints (PendingTargetIntents + AIDL) stay dormant; the
+        // launch path is byte-for-byte the 1.1.8 behavior again.
+        shadow.putExtra(KEY_TARGET, target);
         BundleCompat.putBinder(shadow, "_B_|_activity_record_v_", activityRecord);
     }
 
     public static ProxyActivityRecord create(Intent intent) {
         int userId = intent.getIntExtra("_B_|_user_id_", 0);
         ActivityInfo activityInfo = intent.getParcelableExtra("_B_|_activity_info_");
-        String token = intent.getStringExtra(KEY_TARGET_TOKEN);
-        Intent target = PendingTargetIntents.retrieve(token);
-        boolean stashHit = target != null;
-        if (target == null) {
-            target = intent.getParcelableExtra(KEY_TARGET);
-        }
-        Slog.d("ProxyActivityRecord", "create: stashHit=" + stashHit
-                + " target=" + (target == null ? null : target.getComponent()));
-        if (token != null && !stashHit) {
-            DiagLog.log("pendingTarget retrieve MISS (expired/evicted) fallbackUsed="
-                    + (target != null));
-        }
+        Intent target = intent.getParcelableExtra(KEY_TARGET);
         IBinder activityRecord = BundleCompat.getBinder(intent, "_B_|_activity_record_v_");
         return new ProxyActivityRecord(userId, activityInfo, target, activityRecord);
     }
