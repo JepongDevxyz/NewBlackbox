@@ -368,7 +368,6 @@ public class BActivityManagerService extends IBActivityManagerService.Stub imple
         }
     }
 
-    @Override
     // DevxyzClone 1.2.0 (ZiTanIOI 5e3fe85): target-Intent stash endpoints.
     @Override
     public String putPendingTargetIntent(Intent intent) throws RemoteException {
