@@ -444,6 +444,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         addMethodHook(new ValueMethodProxy("addOnPermissionsChangeListener", 0));
         addMethodHook(new ValueMethodProxy("removeOnPermissionsChangeListener", 0));
         addMethodHook(new SimpleAudioPermissionHook());
+        addMethodHook(new CheckUidPermission());
         addMethodHook(new CheckSelfPermission());
         addMethodHook(new ShouldShowRequestPermissionRationale());
         addMethodHook(new RequestPermissions());
@@ -1352,6 +1353,25 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             }
 
 
+            return method.invoke(who, args);
+        }
+    }
+
+    // DevxyzClone 1.2.0 (ZiTanIOI ed61551): checkUidPermission twin of the
+    // 1.1.8 checkPermission branch - network granted in-container, other
+    // permissions forwarded with the virtual uid mapped to the host uid
+    // (the real PM cannot answer for a virtual uid).
+    @ProxyMethod("checkUidPermission")
+    public static class CheckUidPermission extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            String permission = args != null && args.length > 0 && args[0] instanceof String
+                    ? (String) args[0] : null;
+            if (isNetworkPermission(permission)) {
+                diagLog("checkUidPermission(PM) NET granted perm=" + permission);
+                return PackageManager.PERMISSION_GRANTED;
+            }
+            MethodParameterUtils.replaceAppUid(args);
             return method.invoke(who, args);
         }
     }
