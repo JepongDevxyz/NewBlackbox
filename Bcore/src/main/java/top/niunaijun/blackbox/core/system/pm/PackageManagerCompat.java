@@ -64,7 +64,13 @@ public class PackageManagerCompat {
         pi.versionName = p.mVersionName;
         pi.sharedUserId = p.mSharedUserId;
         pi.sharedUserLabel = p.mSharedUserLabel;
-        pi.applicationInfo = generateApplicationInfo(p, flags, state, userId);
+        // DevxyzClone 1.2.0 (ZiTanIOI c994edf): one shared ApplicationInfo for the
+        // whole package so Parcel identity-dedup keeps component-flagged
+        // getPackageInfo replies under the 1MB binder limit (per-component copies
+        // inflated manifest-heavy replies to ~3MB -> FAILED BINDER TRANSACTION,
+        // caller gets null, integrity self-checks abort login).
+        final ApplicationInfo sharedAppInfo = generateApplicationInfo(p, flags, state, userId);
+        pi.applicationInfo = sharedAppInfo;
 
         pi.firstInstallTime = firstInstallTime;
         pi.lastUpdateTime = lastUpdateTime;
@@ -97,7 +103,7 @@ public class PackageManagerCompat {
                 final ActivityInfo[] res = new ActivityInfo[N];
                 for (int i = 0; i < N; i++) {
                     final BPackage.Activity a = p.activities.get(i);
-                    res[num++] = generateActivityInfo(a, flags, state, userId);
+                    res[num++] = generateActivityInfo(a, flags, state, userId, sharedAppInfo);
                 }
                 pi.activities = ArrayUtils.trimToSize(res, num);
             }
@@ -110,7 +116,7 @@ public class PackageManagerCompat {
                 final ActivityInfo[] res = new ActivityInfo[N];
                 for (int i = 0; i < N; i++) {
                     final BPackage.Activity a = p.receivers.get(i);
-                    res[num++] = generateActivityInfo(a, flags, state, userId);
+                    res[num++] = generateActivityInfo(a, flags, state, userId, sharedAppInfo);
                 }
                 pi.receivers = ArrayUtils.trimToSize(res, num);
             }
@@ -124,7 +130,7 @@ public class PackageManagerCompat {
                 for (int i = 0; i < N; i++) {
                     final BPackage.Service s = p.services.get(i);
                     
-                    ServiceInfo serviceInfo = generateServiceInfo(s, flags, state, userId);
+                    ServiceInfo serviceInfo = generateServiceInfo(s, flags, state, userId, sharedAppInfo);
                     if(serviceInfo == null) continue;
                     if ((flags & PackageManager.GET_META_DATA) != 0) {
                         if(serviceInfo.metaData != null){
@@ -145,7 +151,7 @@ public class PackageManagerCompat {
                 final ProviderInfo[] res = new ProviderInfo[N];
                 for (int i = 0; i < N; i++) {
                     final BPackage.Provider pr = p.providers.get(i);
-                    ProviderInfo providerInfo = generateProviderInfo(pr, flags, state, userId);
+                    ProviderInfo providerInfo = generateProviderInfo(pr, flags, state, userId, sharedAppInfo);
                     if (providerInfo != null) {
                         res[num++] = providerInfo;
                     }
@@ -216,6 +222,13 @@ public class PackageManagerCompat {
     }
 
     public static ActivityInfo generateActivityInfo(BPackage.Activity a, int flags, BPackageUserState state, int userId) {
+        return generateActivityInfo(a, flags, state, userId, null);
+    }
+
+    // sharedApplicationInfo: precomputed instance shared by all components of one
+    // getPackageInfo reply (ZiTanIOI c994edf); null = generate per component as before.
+    public static ActivityInfo generateActivityInfo(BPackage.Activity a, int flags, BPackageUserState state,
+                                                    int userId, ApplicationInfo sharedApplicationInfo) {
         if (!checkUseInstalledOrHidden(flags, state, a.info.applicationInfo)) {
             return null;
         }
@@ -223,11 +236,17 @@ public class PackageManagerCompat {
         ActivityInfo ai = new ActivityInfo(a.info);
         ai.metaData = a.metaData;
         ai.processName = BPackageManagerService.fixProcessName(ai.packageName, ai.processName);
-        ai.applicationInfo = generateApplicationInfo(a.owner, flags, state, userId);
+        ai.applicationInfo = sharedApplicationInfo != null
+                ? sharedApplicationInfo : generateApplicationInfo(a.owner, flags, state, userId);
         return ai;
     }
 
     public static ServiceInfo generateServiceInfo(BPackage.Service s, int flags, BPackageUserState state, int userId) {
+        return generateServiceInfo(s, flags, state, userId, null);
+    }
+
+    public static ServiceInfo generateServiceInfo(BPackage.Service s, int flags, BPackageUserState state,
+                                                  int userId, ApplicationInfo sharedApplicationInfo) {
         if (!checkUseInstalledOrHidden(flags, state, s.info.applicationInfo)) {
             return null;
         }
@@ -235,11 +254,17 @@ public class PackageManagerCompat {
         ServiceInfo si = new ServiceInfo(s.info);
         si.metaData = s.metaData;
         si.processName = BPackageManagerService.fixProcessName(si.packageName, si.processName);
-        si.applicationInfo = generateApplicationInfo(s.owner, flags, state, userId);
+        si.applicationInfo = sharedApplicationInfo != null
+                ? sharedApplicationInfo : generateApplicationInfo(s.owner, flags, state, userId);
         return si;
     }
 
     public static ProviderInfo generateProviderInfo(BPackage.Provider p, int flags, BPackageUserState state, int userId) {
+        return generateProviderInfo(p, flags, state, userId, null);
+    }
+
+    public static ProviderInfo generateProviderInfo(BPackage.Provider p, int flags, BPackageUserState state,
+                                                    int userId, ApplicationInfo sharedApplicationInfo) {
         if (!checkUseInstalledOrHidden(flags, state, p.info.applicationInfo)) {
             return null;
         }
@@ -252,7 +277,8 @@ public class PackageManagerCompat {
         if ((flags & PackageManager.GET_URI_PERMISSION_PATTERNS) == 0) {
             pi.uriPermissionPatterns = null;
         }
-        pi.applicationInfo = generateApplicationInfo(p.owner, flags, state, userId);
+        pi.applicationInfo = sharedApplicationInfo != null
+                ? sharedApplicationInfo : generateApplicationInfo(p.owner, flags, state, userId);
         return pi;
     }
 

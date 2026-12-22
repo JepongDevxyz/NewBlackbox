@@ -192,7 +192,11 @@ public class ActivityManagerCommonProxy {
             assert intent != null;
             
             
-            if (intent.getParcelableExtra("_B_|_target_") != null) {
+            // Stub shadow re-entry: pass through untouched. 1.2.0 shadows
+            // carry a target token instead of the nested target Intent
+            // (ZiTanIOI 5e3fe85), so recognise both forms.
+            if (intent.getParcelableExtra("_B_|_target_") != null
+                    || intent.getStringExtra("_B_|_target_token_") != null) {
                 return method.invoke(who, args);
             }
             if (ComponentUtils.isRequestInstall(intent)) {

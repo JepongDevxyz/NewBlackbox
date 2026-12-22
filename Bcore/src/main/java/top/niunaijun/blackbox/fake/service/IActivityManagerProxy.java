@@ -51,6 +51,7 @@ import top.niunaijun.blackbox.proxy.record.ProxyPendingRecord;
 import top.niunaijun.blackbox.utils.DiagLog;
 import top.niunaijun.blackbox.utils.MethodParameterUtils;
 import top.niunaijun.blackbox.utils.Reflector;
+import top.niunaijun.blackbox.utils.WebViewRendererSlots;
 import top.niunaijun.blackbox.utils.compat.ActivityManagerCompat;
 import top.niunaijun.blackbox.utils.compat.BuildCompat;
 import top.niunaijun.blackbox.utils.compat.ParceledListSliceCompat;
@@ -418,6 +419,16 @@ public class IActivityManagerProxy extends ClassInvocationStub {
             if (intent == null) {
                 Slog.w(TAG, "BindServiceCommon: Intent is null, proceeding with original call");
                 return method.invoke(who, args);
+            }
+
+            // DevxyzClone 1.2.0 (ZiTanIOI e19bfe6): WebView renderer slots.
+            // Chromium picks SandboxedProcessService indexes from 0 in every
+            // process, so multiple guests collide on service 0 and the second
+            // guest's WebView never gets a renderer. Offset per guest process.
+            Intent remapped = WebViewRendererSlots.remapIntent(intent);
+            if (remapped != null) {
+                args[2] = remapped;
+                intent = remapped;
             }
 
             
@@ -847,7 +858,9 @@ public class IActivityManagerProxy extends ClassInvocationStub {
     public static class checkPermission extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            MethodParameterUtils.replaceLastUid(args);
+            // DevxyzClone 1.2.0 (ZiTanIOI ed61551): value-matched uid mapping
+            // instead of replaceLastUid (trailing int is not always the uid).
+            MethodParameterUtils.replaceAppUid(args);
             String permission = (String) args[0];
             if (permission.equals(Manifest.permission.ACCOUNT_MANAGER)
                     || permission.equals(Manifest.permission.SEND_SMS)) {
@@ -889,8 +902,9 @@ public class IActivityManagerProxy extends ClassInvocationStub {
     // method name, so the permission is located by scanning the args for
     // a network permission string rather than assuming an AIDL argument
     // position; non-network calls are forwarded with their args
-    // untouched (in particular no UID rewrite is applied here - this
-    // method's trailing int is a userId, not a uid).
+    // forwarded after value-matched uid mapping (1.2.0, ZiTanIOI ed61551):
+    // replaceAppUid only rewrites args equal to the virtual uid, so the
+    // trailing deviceId/userId int is never corrupted.
     @ProxyMethod("checkPermissionForDevice")
     public static class checkPermissionForDevice extends MethodHook {
         @Override
@@ -904,6 +918,7 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                     }
                 }
             }
+            MethodParameterUtils.replaceAppUid(args);
             return method.invoke(who, args);
         }
     }
