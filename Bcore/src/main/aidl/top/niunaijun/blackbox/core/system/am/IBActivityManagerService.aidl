@@ -58,4 +58,11 @@ interface IBActivityManagerService {
     void getIntentSender(in IBinder target, String packageName, int uid, int userId);
     String getPackageForIntentSender(in IBinder target, int userId);
     int getUidForIntentSender(in IBinder target, int userId);
+
+    // DevxyzClone 1.2.0 (ZiTanIOI 5e3fe85): guest Activity target Intent stash.
+    // Only a String token rides the proxy Intent through system_server; the
+    // Intent body moves over this container binder (nested-Parcelable loss
+    // under ROM/Android 16 intent-redirection hardening).
+    String putPendingTargetIntent(in Intent intent);
+    Intent getPendingTargetIntent(String token);
 }

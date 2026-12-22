@@ -74,6 +74,41 @@ public class MethodParameterUtils {
         }
     }
 
+    // DevxyzClone 1.2.0 (ZiTanIOI ed61551): replace every int arg equal to the
+    // virtual uid with the host uid. Newer interfaces such as
+    // checkPermissionForDevice(permission, pid, uid, deviceId) end with a
+    // deviceId, not a uid, so replaceLastUid must not be used there; matching
+    // by value is safe (deviceIds are small, virtual uids are app-range).
+    public static void replaceAppUid(Object[] args) {
+        if (args == null) {
+            return;
+        }
+        int uid = BActivityThread.getBUid();
+        for (int i = 0; i < args.length; i++) {
+            if (args[i] instanceof Integer && (Integer) args[i] == uid) {
+                args[i] = BlackBoxCore.getHostUid();
+            }
+        }
+    }
+
+    // DevxyzClone 1.2.0 (ZiTanIOI ed61551): Android 14+ binder PM flags arrive
+    // as Long; Number-safe conversion instead of (int) casts.
+    public static int toIntValue(Object arg) {
+        return arg instanceof Number ? ((Number) arg).intValue() : 0;
+    }
+
+    public static int getFirstNumberValue(Object[] args) {
+        if (args == null) {
+            return 0;
+        }
+        for (Object arg : args) {
+            if (arg instanceof Number) {
+                return ((Number) arg).intValue();
+            }
+        }
+        return 0;
+    }
+
     public static String replaceLastAppPkg(Object[] args) {
         int index = ArrayUtils.indexOfLast(args, String.class);
         if (index != -1) {
@@ -145,10 +180,8 @@ public class MethodParameterUtils {
     }
 
     public static int toInt(Object obj){
-        if(obj instanceof Long){
-            return ((Long) obj).intValue();
-        }
-        return (int)obj;
+        // DevxyzClone 1.2.0: Number-safe (was Long-or-cast; null/other Numbers threw).
+        return obj instanceof Number ? ((Number) obj).intValue() : 0;
     }
 
     public static void replaceUserIdIfNeeded(Object[] args, int index) {

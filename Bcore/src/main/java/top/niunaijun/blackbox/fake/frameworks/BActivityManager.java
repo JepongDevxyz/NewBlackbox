@@ -173,6 +173,25 @@ public class BActivityManager extends BlackManager<IBActivityManagerService> {
         return -1;
     }
 
+    /** DevxyzClone 1.2.0 (ZiTanIOI 5e3fe85): stash a guest target Intent, return token. */
+    public String putPendingTargetIntent(Intent intent) {
+        try {
+            return getService().putPendingTargetIntent(intent);
+        } catch (RemoteException e) {
+            e.printStackTrace();
+        }
+        return null;
+    }
+
+    public Intent getPendingTargetIntent(String token) {
+        try {
+            return getService().getPendingTargetIntent(token);
+        } catch (RemoteException e) {
+            e.printStackTrace();
+        }
+        return null;
+    }
+
     public ComponentName startService(Intent intent, String resolvedType, boolean requireForeground, int userId) {
         int retryCount = 0;
         final int maxRetries = 3;
