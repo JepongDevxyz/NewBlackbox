@@ -28,6 +28,13 @@ class ListAdapter : RVHolderFactory() {
             } else {
                 View.GONE
             }
+            // REQUIRE_SECURE_ENV: dimmed + Protected badge (Dual Space parity).
+            binding.protectedBadge.visibility = if (item.isProtected) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
+            itemView.alpha = if (item.isProtected) 0.45f else 1f
         }
     }
 }

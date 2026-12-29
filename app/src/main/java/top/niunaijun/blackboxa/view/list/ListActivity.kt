@@ -14,6 +14,7 @@ import cbfg.rvadapter.RVAdapter
 import com.ferfalk.simplesearchview.SimpleSearchView
 import top.niunaijun.blackboxa.R
 import top.niunaijun.blackboxa.bean.InstalledAppBean
+import com.afollestad.materialdialogs.MaterialDialog
 import top.niunaijun.blackboxa.databinding.ActivityListBinding
 import top.niunaijun.blackboxa.util.InjectionUtil
 import top.niunaijun.blackboxa.util.inflate
@@ -38,7 +39,17 @@ class ListActivity : BaseActivity() {
         mAdapter =
                 RVAdapter<InstalledAppBean>(this, ListAdapter())
                         .bind(viewBinding.recyclerView)
-                        .setItemClickListener { _, item, _ -> finishWithResult(item.packageName) }
+                        .setItemClickListener { _, item, _ ->
+                        if (item.isProtected) {
+                            MaterialDialog(this).show {
+                                title(res = R.string.protected_title)
+                                message(text = getString(R.string.protected_msg, item.name))
+                                positiveButton(res = R.string.done)
+                            }
+                        } else {
+                            finishWithResult(item.packageName)
+                        }
+                    }
 
         viewBinding.recyclerView.layoutManager = LinearLayoutManager(this)
 
