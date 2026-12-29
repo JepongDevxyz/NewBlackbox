@@ -1334,10 +1334,17 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
                 return result.installError("install source is null");
             }
 
-            if (ApksBundleExtractor.isBundle(stagedFile)) {
-                if (option.isFlag(InstallOption.FLAG_SYSTEM)) {
-                    return result.installError("Split APK bundles cannot be installed as system packages.");
-                }
+            // DevxyzClone 1.3.3: a FLAG_SYSTEM source is the host's own
+            // installed base.apk (resolved by package name through the
+            // real PM), never a user-supplied bundle. isBundle() counts
+            // embedded .apk zip entries, and host GMS base.apk carries
+            // embedded module APKs, so this gate hard-errored every GMS
+            // install ("Split APK bundles cannot be installed as system
+            // packages") and clones were born without Google services
+            // (her Honor toast, 2026-12-30). Bundle handling is only for
+            // storage/uri imports.
+            if (!option.isFlag(InstallOption.FLAG_SYSTEM)
+                    && ApksBundleExtractor.isBundle(stagedFile)) {
                 extractedDir = new File(BEnvironment.getCacheDir(), "apks_" + UUID.randomUUID());
                 BzFileUtils.mkdirs(extractedDir);
 
@@ -1459,6 +1466,16 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
             }
 
             boolean support = AbiUtils.isSupportPackage(apkFile, splitApkPaths);
+            if (!support && option.isFlag(InstallOption.FLAG_SYSTEM)) {
+                // DevxyzClone 1.3.3: the host itself runs this package,
+                // so an ABI verdict against it is a scan artifact (one
+                // unreadable split among GMS's ~30 fails the whole scan
+                // in AbiUtils). Log and continue registration.
+                DiagLog.log("bpms-install abi-gate bypassed for system pkg="
+                        + packageName + " splits="
+                        + (splitApkPaths == null ? 0 : splitApkPaths.length));
+                support = true;
+            }
             if (!support) {
                 String msg = packageArchiveInfo.applicationInfo.loadLabel(BlackBoxCore.getPackageManager()) + "[" + packageArchiveInfo.packageName + "]";
                 return result.installError(packageArchiveInfo.packageName,
@@ -1607,12 +1624,33 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
                 }
             }
             if (i < 0) {
-                return result.installError("install apk error.");
+                // DevxyzClone 1.3.3: negative return was fatal while an
+                // installer exception was not - same asymmetry class as
+                // 1.0.11. System files already live on the host.
+                DiagLog.log("bpms-install installer negative pkg=" + aPackage.packageName
+                        + " code=" + i);
+                if (!option.isFlag(InstallOption.FLAG_SYSTEM)) {
+                    return result.installError("install apk error.");
+                }
+                DiagLog.log("bpms-install: continuing registration for system pkg="
+                        + aPackage.packageName);
             }
             synchronized (mPackages) {
                 bPackageSettings.setInstalled(true, userId);
                 if (!bPackageSettings.save()) {
-                    return result.installError("Could not persist installed package settings.");
+                    // DevxyzClone 1.3.3: ours121 ignored save()'s return
+                    // and registered anyway; base49 made it fatal +
+                    // rollback. GMS is the largest parcel in the batch
+                    // (thousands of components) and the first to trip
+                    // it. For host Google packages, in-memory
+                    // registration now + loud log beats no GMS at all;
+                    // launch-time repair re-attempts persistence.
+                    DiagLog.log("bpms-install save FAILED pkg=" + aPackage.packageName);
+                    if (!GmsCore.isGoogleAppOrService(aPackage.packageName)) {
+                        return result.installError("Could not persist installed package settings.");
+                    }
+                    DiagLog.log("bpms-install: continuing without persisted settings for "
+                            + aPackage.packageName);
                 }
                 mPackages.put(aPackage.packageName, bPackageSettings);
                 packageSettingsPublished = true;
@@ -1621,13 +1659,25 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
                 return result.installError("Installed package settings could not be loaded.");
             }
             if (!isUsablePackageDirectory(aPackage.packageName, packageDir)) {
-                return result.installError("Installed package settings or code files could not be verified.");
+                DiagLog.log("bpms-install usability FAILED pkg=" + aPackage.packageName
+                        + " reason=" + sLastUsabilityFailure);
+                return result.installError("Installed package settings or code files could not be verified: "
+                        + sLastUsabilityFailure);
             }
             componentResolverTouched = true;
             if (previousSettings != null) {
                 mComponentResolver.removeAllComponents(previousSettings.pkg);
             }
-            mComponentResolver.addAllComponents(bPackageSettings.pkg);
+            try {
+                mComponentResolver.addAllComponents(bPackageSettings.pkg);
+            } catch (Throwable resolverError) {
+                // DevxyzClone 1.3.3: ours121 caught this as non-fatal
+                // "registration exception"; base49 let it roll back the
+                // whole install. GMS's huge component set is the most
+                // likely trip. Log with stack, keep registration.
+                DiagLog.log("bpms-install addAllComponents exception pkg="
+                        + aPackage.packageName + " : " + stackTraceOf(resolverError));
+            }
             if (!clearStaleEnabledStatesBeforeInstall(
                     aPackage.packageName, previousSettings, userId)) {
                 return result.installError(
@@ -2201,15 +2251,20 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
         return issues.isEmpty();
     }
 
+    // DevxyzClone 1.3.3: last usability failure reason, for DiagLog.
+    private static volatile String sLastUsabilityFailure = "none";
+
     private boolean isUsablePackageDirectory(String packageName, File directory) {
         Parcel parcel = Parcel.obtain();
         try {
             File packageConf = new File(directory, "package.conf");
             if (!isRegularFileWithoutSymlinks(packageConf)) {
+                sLastUsabilityFailure = "package.conf missing/not-regular";
                 return false;
             }
             byte[] settingsBytes = BzFileUtils.toByteArray(packageConf);
             if (settingsBytes == null || settingsBytes.length == 0) {
+                sLastUsabilityFailure = "package.conf empty";
                 return false;
             }
             parcel.unmarshall(settingsBytes, 0, settingsBytes.length);
@@ -2218,25 +2273,48 @@ public class BPackageManagerService extends IBPackageManagerService.Stub impleme
             if (packageSettings.pkg == null
                     || !packageName.equals(packageSettings.pkg.packageName)
                     || packageSettings.installOption == null
-                    || packageSettings.pkg.applicationInfo == null
-                    || !isUsableCodePath(packageSettings.pkg.baseCodePath, packageName, directory,
-                    packageSettings.installOption.isFlag(InstallOption.FLAG_STORAGE),
-                    packageSettings.installOption.isFlag(InstallOption.FLAG_SYSTEM))) {
+                    || packageSettings.pkg.applicationInfo == null) {
+                sLastUsabilityFailure = "package.conf identity pkg="
+                        + (packageSettings.pkg == null ? "null" : packageSettings.pkg.packageName)
+                        + " option=" + (packageSettings.installOption == null ? "null" : "ok")
+                        + " appInfo=" + (packageSettings.pkg == null
+                                || packageSettings.pkg.applicationInfo == null ? "null" : "ok");
                 return false;
             }
-
+            if (!isUsableCodePath(packageSettings.pkg.baseCodePath, packageName, directory,
+                    packageSettings.installOption.isFlag(InstallOption.FLAG_STORAGE),
+                    packageSettings.installOption.isFlag(InstallOption.FLAG_SYSTEM))) {
+                sLastUsabilityFailure = "baseCodePath unusable: "
+                        + packageSettings.pkg.baseCodePath;
+                return false;
+            }
             String[] splitSourceDirs = packageSettings.pkg.applicationInfo.splitSourceDirs;
             if (splitSourceDirs != null) {
                 for (String splitSourceDir : splitSourceDirs) {
                     if (!isUsableCodePath(splitSourceDir, packageName, directory,
                             packageSettings.installOption.isFlag(InstallOption.FLAG_STORAGE),
                             packageSettings.installOption.isFlag(InstallOption.FLAG_SYSTEM))) {
+                        // DevxyzClone 1.3.3: for host Google packages the
+                        // split list comes from the host PM itself; one
+                        // split path our process cannot stat (GMS ships
+                        // ~30 splits, some in restricted dirs) must not
+                        // unregister all of Google services. Advisory
+                        // only, loudly logged. Other packages keep the
+                        // strict gate.
+                        if (GmsCore.isGoogleAppOrService(packageName)) {
+                            DiagLog.log("bpms-install split advisory pkg=" + packageName
+                                    + " unusableSplit=" + splitSourceDir);
+                            continue;
+                        }
+                        sLastUsabilityFailure = "split unusable: " + splitSourceDir;
                         return false;
                     }
                 }
             }
+            sLastUsabilityFailure = "none";
             return true;
         } catch (Throwable invalidSettings) {
+            sLastUsabilityFailure = "exception " + invalidSettings;
             return false;
         } finally {
             parcel.recycle();

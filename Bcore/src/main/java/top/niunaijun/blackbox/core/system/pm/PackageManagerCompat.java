@@ -64,6 +64,11 @@ public class PackageManagerCompat {
         PackageInfo pi = new PackageInfo();
         pi.packageName = p.packageName;
         pi.versionCode = p.mVersionCode;
+        // DevxyzClone 1.3.3: longVersionCode was never set (0), so any
+        // checker using getLongVersionCode() - Play Services
+        // availability included - saw version 0 and reported
+        // SERVICE_VERSION_UPDATE_REQUIRED for a current GMS.
+        pi.longVersionCode = p.mVersionCode;
         pi.versionName = p.mVersionName;
         pi.sharedUserId = p.mSharedUserId;
         pi.sharedUserLabel = p.mSharedUserLabel;
@@ -202,6 +207,17 @@ public class PackageManagerCompat {
         try {
             base = BlackBoxCore.getContext().getPackageManager().getPackageInfo(p.packageName, flags);
         } catch (PackageManager.NameNotFoundException ignored) {
+        }
+        // DevxyzClone 1.3.3: parser version can be 0/bogus for
+        // split-delivered system apps (GMS Dynamite identity); the
+        // host PM's version for the same package is authoritative.
+        if (base != null && pi.versionCode <= 0 && base.versionCode > 0) {
+            pi.versionCode = base.versionCode;
+            pi.longVersionCode = base.longVersionCode > 0
+                    ? base.longVersionCode : base.versionCode;
+            if (pi.versionName == null) {
+                pi.versionName = base.versionName;
+            }
         }
         if ((flags & PackageManager.GET_SIGNATURES) != 0) {
             if (base == null) {
