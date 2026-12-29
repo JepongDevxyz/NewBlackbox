@@ -405,6 +405,16 @@ public class BActivityThread extends IBActivityThread.Stub {
         } catch (Throwable ignored) {
         }
 
+        // DevxyzClone 1.3.3: name every guest process start with its
+        // GMS state, so a crash loop (ByteDance restore dialog) can be
+        // tied to the exact process/user in the Diagnostic Log.
+        try {
+            DiagLog.log("guestStart pkg=" + packageName + " process=" + processName
+                    + " userId=" + BActivityThread.getUserId()
+                    + " gmsInstalled=" + BlackBoxCore.get()
+                            .isInstallGms(BActivityThread.getUserId()));
+        } catch (Throwable ignored) {
+        }
         int virtualUserId = BActivityThread.getUserId();
         int hostUserId = BlackBoxCore.getHostUserId();
         PackageInfo packageInfo = BlackBoxCore.getBPackageManager().getPackageInfo(
@@ -1169,10 +1179,16 @@ public class BActivityThread extends IBActivityThread.Stub {
                     }
                 } catch (SecurityException se) {
                     Slog.w(TAG, "SecurityException installing provider " + providerInfo.name + ": " + se.getMessage());
-                    
+                    // DevxyzClone 1.3.3: provider failures were silent
+                    // in DiagLog; a failed Firebase/ByteDance init
+                    // provider surfaces later as "app misconfiguration"
+                    // crashes with the cause invisible.
+                    DiagLog.log("providerInstall FAIL pkg=" + providerInfo.packageName
+                            + " provider=" + providerInfo.name + " : " + se);
                 } catch (Throwable t) {
                     Slog.w(TAG, "Error installing provider " + providerInfo.name + ": " + t.getMessage());
-                    
+                    DiagLog.log("providerInstall FAIL pkg=" + providerInfo.packageName
+                            + " provider=" + providerInfo.name + " : " + t);
                 }
             }
         } finally {
