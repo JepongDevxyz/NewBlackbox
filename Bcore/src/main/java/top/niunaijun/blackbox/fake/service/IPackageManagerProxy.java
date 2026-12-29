@@ -1,6 +1,7 @@
 package top.niunaijun.blackbox.fake.service;
 
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
@@ -12,6 +13,7 @@ import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.util.Log;
 
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import java.util.ArrayList;
@@ -25,12 +27,14 @@ import black.android.content.pm.BRPackageManager;
 import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.app.BActivityThread;
 import top.niunaijun.blackbox.core.env.AppSystemEnv;
+import top.niunaijun.blackbox.core.env.SamsungHealthCompat;
 import top.niunaijun.blackbox.fake.FakeCore;
 import top.niunaijun.blackbox.fake.hook.BinderInvocationStub;
 import top.niunaijun.blackbox.fake.hook.MethodHook;
 import top.niunaijun.blackbox.fake.hook.ProxyMethod;
 import top.niunaijun.blackbox.fake.service.base.PkgMethodProxy;
 import top.niunaijun.blackbox.fake.service.base.ValueMethodProxy;
+import top.niunaijun.blackbox.media.BlackBoxMediaContract;
 import top.niunaijun.blackbox.utils.DiagLog;
 import top.niunaijun.blackbox.utils.MethodParameterUtils;
 import top.niunaijun.blackbox.utils.Reflector;
@@ -86,6 +90,94 @@ public class IPackageManagerProxy extends BinderInvocationStub {
     // three predicate copies in lockstep.
     private static final String PKG_FORCE_WEB_ROUTE = "com.mobile.legends";
     private static final String ACTION_CUSTOM_TABS_SERVICE = "android.support.customtabs.action.CustomTabsService";
+
+    // ===== base49 (Black00Z 4.9) Samsung Health privacy stack =====
+    // Samsung Account (com.osp.app.signin) is an open package (see
+    // AppSystemEnv), so without this gate a cloned Samsung Health's SaSDK
+    // resolves straight into the HOST Samsung Account app. Privacy-first:
+    // hide it from Samsung Health callers unless the explicit per-app
+    // host-fallback toggle (SamsungHealthCompat) is enabled. Caller-keyed
+    // exactly like the Katana gate above; no other caller is affected.
+    private static final String PKG_SAMSUNG_HEALTH = "com.sec.android.app.shealth";
+    private static final String PKG_SAMSUNG_ACCOUNT = "com.osp.app.signin";
+
+    private static boolean shouldHideHostSamsungAccountForSamsungHealth(String queriedPackageName) {
+        if (!PKG_SAMSUNG_ACCOUNT.equals(queriedPackageName)) {
+            return false;
+        }
+        return shouldHideHostSamsungAccountForSamsungHealthCaller();
+    }
+
+    private static boolean shouldHideHostSamsungAccountForSamsungHealth(Intent intent) {
+        if (intent == null) {
+            return false;
+        }
+        try {
+            String targetPackage = intent.getPackage();
+            if (targetPackage == null) {
+                ComponentName cn = intent.getComponent();
+                if (cn != null) {
+                    targetPackage = cn.getPackageName();
+                }
+            }
+            return shouldHideHostSamsungAccountForSamsungHealth(targetPackage);
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    private static boolean shouldHideHostSamsungAccountForSamsungHealthCaller() {
+        try {
+            String callerPackage = BActivityThread.getAppPackageName();
+            if (!PKG_SAMSUNG_HEALTH.equals(callerPackage)) {
+                return false;
+            }
+            int userId = BActivityThread.getUserId();
+            return !SamsungHealthCompat.isHostSamsungAccountFallbackEnabled(userId, callerPackage);
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    private static List<ResolveInfo> filterOutSamsungAccountActivities(List<ResolveInfo> resolves) {
+        if (resolves == null || resolves.isEmpty()) {
+            return resolves;
+        }
+        ArrayList<ResolveInfo> filtered = new ArrayList<>(resolves.size());
+        for (ResolveInfo ri : resolves) {
+            if (ri == null) {
+                continue;
+            }
+            ActivityInfo ai = ri.activityInfo;
+            if (ai != null && PKG_SAMSUNG_ACCOUNT.equals(ai.packageName)) {
+                continue;
+            }
+            filtered.add(ri);
+        }
+        return filtered;
+    }
+
+    // Merge adaptation of the base49 activity filter for service queries
+    // (base49 had no queryIntentServices/resolveService Samsung gate; the
+    // same caller-keyed hiding is applied there so an implicit service
+    // query cannot leak the host Samsung Account either).
+    private static List<ResolveInfo> filterOutSamsungAccountServices(List<ResolveInfo> resolves) {
+        if (resolves == null || resolves.isEmpty()) {
+            return resolves;
+        }
+        ArrayList<ResolveInfo> filtered = new ArrayList<>(resolves.size());
+        for (ResolveInfo ri : resolves) {
+            if (ri == null) {
+                continue;
+            }
+            ServiceInfo si = ri.serviceInfo;
+            if (si != null && PKG_SAMSUNG_ACCOUNT.equals(si.packageName)) {
+                continue;
+            }
+            filtered.add(ri);
+        }
+        return filtered;
+    }
 
     private static boolean shouldHideFacebookApp(String queriedPackageName) {
         if (!PKG_FACEBOOK_KATANA.equals(queriedPackageName)) {
@@ -470,6 +562,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                 || "getApplicationInfo".equals(name)
                 || "getProviderInfo".equals(name)
                 || "getComponentEnabledSetting".equals(name)
+                || "getApplicationEnabledSetting".equals(name)
                 || "resolveIntent".equals(name)
                 || "resolveService".equals(name)
                 || "resolveContentProvider".equals(name)
@@ -481,7 +574,8 @@ public class IPackageManagerProxy extends BinderInvocationStub {
     }
 
     private static Object querySafeDefault(String name) {
-        if ("getComponentEnabledSetting".equals(name)) {
+        if ("getComponentEnabledSetting".equals(name)
+                || "getApplicationEnabledSetting".equals(name)) {
             return PackageManager.COMPONENT_ENABLED_STATE_DEFAULT;
         }
         if ("checkSignatures".equals(name)) {
@@ -521,6 +615,15 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                 return null;
             }
 
+            // base49: privacy-first Samsung Health behavior - when host
+            // Samsung Account fallback is OFF, SaSDK cannot resolve
+            // intents into the host Samsung Account app.
+            if (shouldHideHostSamsungAccountForSamsungHealth(intent)) {
+                diagLog("resolveIntent caller=" + BlackBoxCore.getAppPackageName()
+                        + " " + diagIntentSummary(intent) + " -> null (samsung account hidden)");
+                return null;
+            }
+
             // DevxyzClone 1.0.10 (ported): FB redirect-URI probes are
             // answered truthfully by the virtual registry below (hiding
             // them made the SDK conclude no login handler exists); this
@@ -552,6 +655,21 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                         && PKG_FACEBOOK_KATANA.equals(hostRi.activityInfo.packageName)) {
                     diagLog("resolveIntent caller=" + BlackBoxCore.getAppPackageName()
                             + " " + diagIntentSummary(intent) + " -> null (katana host result suppressed)");
+                    return null;
+                }
+            }
+            // Merge adaptation: implicit intents can also land on the host
+            // Samsung Account through the host result; suppress that too
+            // for Samsung Health callers (base49 only gated the explicit
+            // target above). Ours wins over base49's unfiltered host
+            // fallthrough here, exactly as for Katana.
+            if (hostOut instanceof ResolveInfo
+                    && shouldHideHostSamsungAccountForSamsungHealthCaller()) {
+                ResolveInfo hostRi = (ResolveInfo) hostOut;
+                if (hostRi.activityInfo != null
+                        && PKG_SAMSUNG_ACCOUNT.equals(hostRi.activityInfo.packageName)) {
+                    diagLog("resolveIntent caller=" + BlackBoxCore.getAppPackageName()
+                            + " " + diagIntentSummary(intent) + " -> null (samsung account host result suppressed)");
                     return null;
                 }
             }
@@ -589,6 +707,12 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                         + " " + diagIntentSummary(intent) + " -> null (custom tabs disabled in clones)");
                 return null;
             }
+            // Merge adaptation: base49 Samsung gate applied to services.
+            if (shouldHideHostSamsungAccountForSamsungHealth(intent)) {
+                diagLog("resolveService caller=" + BlackBoxCore.getAppPackageName()
+                        + " " + diagIntentSummary(intent) + " -> null (samsung account hidden)");
+                return null;
+            }
             ResolveInfo resolveInfo = BlackBoxCore.getBPackageManager().resolveService(intent, flags, resolvedType, BlackBoxCore.getUserId());
             if (resolveInfo != null) {
                 return resolveInfo;
@@ -601,6 +725,16 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                         && PKG_FACEBOOK_KATANA.equals(hostRi.serviceInfo.packageName)) {
                     diagLog("resolveService caller=" + BlackBoxCore.getAppPackageName()
                             + " " + diagIntentSummary(intent) + " -> null (katana host result suppressed)");
+                    return null;
+                }
+            }
+            if (hostOut instanceof ResolveInfo
+                    && shouldHideHostSamsungAccountForSamsungHealthCaller()) {
+                ResolveInfo hostRi = (ResolveInfo) hostOut;
+                if (hostRi.serviceInfo != null
+                        && PKG_SAMSUNG_ACCOUNT.equals(hostRi.serviceInfo.packageName)) {
+                    diagLog("resolveService caller=" + BlackBoxCore.getAppPackageName()
+                            + " " + diagIntentSummary(intent) + " -> null (samsung account host result suppressed)");
                     return null;
                 }
             }
@@ -637,6 +771,10 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                 if (isFacebookAppHiddenFromCurrentApp()) {
                     resolves = filterOutFacebookActivities(resolves);
                 }
+                // base49: strip host Samsung Account for Samsung Health.
+                if (shouldHideHostSamsungAccountForSamsungHealthCaller()) {
+                    resolves = filterOutSamsungAccountActivities(resolves);
+                }
                 if (diagIsFacebookIntent(intent)) {
                     StringBuilder pkgs = new StringBuilder();
                     for (ResolveInfo ri : resolves) {
@@ -656,7 +794,11 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             MethodParameterUtils.replaceUserIdIfNeeded(args, args.length - 1);
             Object hostOut = method.invoke(who, args);
 
-            if (!isFacebookAppHiddenFromCurrentApp()) {
+            // Ours wins over base49 here: base49 returned this host list
+            // unfiltered except for Samsung Account, which exposes the
+            // real Katana to implicit-intent probes. Both filters apply.
+            if (!isFacebookAppHiddenFromCurrentApp()
+                    && !shouldHideHostSamsungAccountForSamsungHealthCaller()) {
                 return hostOut;
             }
 
@@ -670,7 +812,12 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                 }
             }
 
-            hostList = filterOutFacebookActivities(hostList);
+            if (isFacebookAppHiddenFromCurrentApp()) {
+                hostList = filterOutFacebookActivities(hostList);
+            }
+            if (shouldHideHostSamsungAccountForSamsungHealthCaller()) {
+                hostList = filterOutSamsungAccountActivities(hostList);
+            }
             if (diagIsFacebookIntent(intent)) {
                 StringBuilder pkgs = new StringBuilder();
                 if (hostList != null) {
@@ -712,6 +859,15 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                 }
                 return new ArrayList<ResolveInfo>();
             }
+            // Merge adaptation: base49 Samsung gate applied to services.
+            if (intent != null && shouldHideHostSamsungAccountForSamsungHealth(intent)) {
+                diagLog("queryIntentServices caller=" + BlackBoxCore.getAppPackageName()
+                        + " " + diagIntentSummary(intent) + " -> [] (samsung account hidden)");
+                if (BuildCompat.isN()) {
+                    return ParceledListSliceCompat.create(new ArrayList<ResolveInfo>());
+                }
+                return new ArrayList<ResolveInfo>();
+            }
             if (intent != null && isCustomTabsServiceIntent(intent)
                     && isCustomTabsDisabledInClone()) {
                 diagLog("queryIntentServices caller=" + BlackBoxCore.getAppPackageName()
@@ -723,7 +879,8 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             }
             MethodParameterUtils.replaceUserIdIfNeeded(args, args.length - 1);
             Object hostOut = method.invoke(who, args);
-            if (!isFacebookAppHiddenFromCurrentApp()) {
+            if (!isFacebookAppHiddenFromCurrentApp()
+                    && !shouldHideHostSamsungAccountForSamsungHealthCaller()) {
                 return hostOut;
             }
             List<ResolveInfo> hostList = null;
@@ -738,7 +895,12 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             if (hostList == null) {
                 return hostOut;
             }
-            hostList = filterOutFacebookServices(hostList);
+            if (isFacebookAppHiddenFromCurrentApp()) {
+                hostList = filterOutFacebookServices(hostList);
+            }
+            if (shouldHideHostSamsungAccountForSamsungHealthCaller()) {
+                hostList = filterOutSamsungAccountServices(hostList);
+            }
             if (BuildCompat.isN()) {
                 return ParceledListSliceCompat.create(hostList);
             }
@@ -746,11 +908,177 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         }
     }
 
+    // base49: enabled-setting persistence through the virtual registry
+    // (ours121 stubbed setComponentEnabledSetting as a no-op and had no
+    // application-level hooks at all, so alias/component toggling inside
+    // a clone silently did nothing). Grafted with two ours-side guards:
+    // a caller for whom Katana / host Samsung Account is hidden cannot
+    // mutate that package's components, and an unknown package is a
+    // no-op/default instead of base49's throw (DevxyzClone 1.1.2: a
+    // routine PM miss must never throw into a guest).
     @ProxyMethod("setComponentEnabledSetting")
     public static class SetComponentEnabledSetting extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            return 0;
+            ComponentName componentName = args != null && args.length > 0
+                    ? (ComponentName) args[0] : null;
+            if (componentName == null) {
+                return null;
+            }
+            String packageName = componentName.getPackageName();
+            if (shouldHideFacebookApp(packageName)
+                    || shouldHideHostSamsungAccountForSamsungHealth(packageName)) {
+                diagLog("setComponentEnabledSetting caller=" + BlackBoxCore.getAppPackageName()
+                        + " cmp=" + componentName.flattenToShortString() + " -> no-op (hidden)");
+                return null;
+            }
+            if (packageName != null && BlackBoxCore.get().isInstalled(packageName, BlackBoxCore.getUserId())) {
+                BlackBoxCore.getBPackageManager().setComponentEnabledSetting(
+                        componentName, (Integer) args[1], (Integer) args[2], BlackBoxCore.getUserId());
+                return null;
+            }
+            if (packageName != null && AppSystemEnv.isOpenPackage(packageName)) {
+                MethodParameterUtils.replaceUserIdIfNeeded(args, 3);
+                return method.invoke(who, args);
+            }
+            diagLog("setComponentEnabledSetting caller=" + BlackBoxCore.getAppPackageName()
+                    + " cmp=" + componentName.flattenToShortString() + " -> no-op (unknown package)");
+            return null;
+        }
+    }
+
+    @ProxyMethod("setApplicationEnabledSetting")
+    public static class SetApplicationEnabledSetting extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            String packageName = args != null && args.length > 0 ? (String) args[0] : null;
+            if (packageName == null) {
+                return null;
+            }
+            if (shouldHideFacebookApp(packageName)
+                    || shouldHideHostSamsungAccountForSamsungHealth(packageName)) {
+                diagLog("setApplicationEnabledSetting caller=" + BlackBoxCore.getAppPackageName()
+                        + " q=" + packageName + " -> no-op (hidden)");
+                return null;
+            }
+            if (BlackBoxCore.get().isInstalled(packageName, BlackBoxCore.getUserId())) {
+                BlackBoxCore.getBPackageManager().setApplicationEnabledSetting(
+                        packageName, (Integer) args[1], (Integer) args[2], BlackBoxCore.getUserId());
+                return null;
+            }
+            if (AppSystemEnv.isOpenPackage(packageName)) {
+                MethodParameterUtils.replaceUserIdIfNeeded(args, 3);
+                return method.invoke(who, args);
+            }
+            diagLog("setApplicationEnabledSetting caller=" + BlackBoxCore.getAppPackageName()
+                    + " q=" + packageName + " -> no-op (unknown package)");
+            return null;
+        }
+    }
+
+    @ProxyMethod("getApplicationEnabledSetting")
+    public static class GetApplicationEnabledSetting extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            String packageName = args != null && args.length > 0 ? (String) args[0] : null;
+            if (packageName == null
+                    || shouldHideFacebookApp(packageName)
+                    || shouldHideHostSamsungAccountForSamsungHealth(packageName)) {
+                return PackageManager.COMPONENT_ENABLED_STATE_DEFAULT;
+            }
+            if (BlackBoxCore.get().isInstalled(packageName, BlackBoxCore.getUserId())) {
+                return BlackBoxCore.getBPackageManager()
+                        .getApplicationEnabledSetting(packageName, BlackBoxCore.getUserId());
+            }
+            if (AppSystemEnv.isOpenPackage(packageName)) {
+                MethodParameterUtils.replaceUserIdIfNeeded(args, args.length - 1);
+                return method.invoke(who, args);
+            }
+            // base49 threw NameNotFoundException here; ours 1.1.2 no-throw
+            // principle wins (also covered by query containment above).
+            diagLog("getApplicationEnabledSetting caller=" + BlackBoxCore.getAppPackageName()
+                    + " q=" + packageName + " -> COMPONENT_ENABLED_STATE_DEFAULT (unknown package)");
+            return PackageManager.COMPONENT_ENABLED_STATE_DEFAULT;
+        }
+    }
+
+    // base49: getInstallSourceInfo privacy fake. Without this hook the
+    // call reaches the real PM under the guest's own package name (or
+    // leaks the host installer/store identity). Virtual packages, the
+    // fake vending package and the host-as-self identity all answer with
+    // a null-field InstallSourceInfo; open packages pass through; hidden
+    // Katana / host Samsung Account answer NameNotFoundException, which
+    // is this API's documented "not installed" signal (so this hook is
+    // deliberately NOT in the query-containment list: returning null
+    // would break its @NonNull contract).
+    @ProxyMethod("getInstallSourceInfo")
+    public static class GetInstallSourceInfo extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            String packageName = args != null && args.length > 0 ? (String) args[0] : null;
+            if (packageName == null) {
+                return method.invoke(who, args);
+            }
+            if (shouldHideFacebookApp(packageName)
+                    || shouldHideHostSamsungAccountForSamsungHealth(packageName)) {
+                diagLog("getInstallSourceInfo caller=" + BlackBoxCore.getAppPackageName()
+                        + " q=" + packageName + " -> NameNotFound (hidden)");
+                throw new PackageManager.NameNotFoundException(packageName);
+            }
+
+            int userId = BlackBoxCore.getUserId();
+            if (BlackBoxCore.get().isInstalled(packageName, userId)
+                    || "com.android.vending".equals(packageName)
+                    || packageName.equals(BlackBoxCore.getHostPkg())) {
+                Object info = createFakeInstallSourceInfo();
+                if (info != null) {
+                    return info;
+                }
+                // Last resort: behave like "not installed" rather than crashing the caller with NPE.
+                throw new PackageManager.NameNotFoundException(packageName);
+            }
+
+            if (AppSystemEnv.isOpenPackage(packageName)) {
+                MethodParameterUtils.replaceUserIdIfNeeded(args, args.length - 1);
+                return method.invoke(who, args);
+            }
+
+            throw new PackageManager.NameNotFoundException(packageName);
+        }
+
+        private Object createFakeInstallSourceInfo() {
+            // Privacy-first: never leak host installer / store identity. Return an object with null fields.
+            try {
+                Class<?> cls = Class.forName("android.content.pm.InstallSourceInfo");
+                Constructor<?>[] ctors = cls.getDeclaredConstructors();
+                if (ctors == null || ctors.length == 0) {
+                    return null;
+                }
+                for (Constructor<?> ctor : ctors) {
+                    try {
+                        ctor.setAccessible(true);
+                        Class<?>[] types = ctor.getParameterTypes();
+                        Object[] params = new Object[types.length];
+                        for (int i = 0; i < types.length; i++) {
+                            Class<?> t = types[i];
+                            if (t == String.class) {
+                                params[i] = null;
+                            } else if (t == int.class || t == Integer.class) {
+                                params[i] = 0;
+                            } else if (t == boolean.class || t == Boolean.class) {
+                                params[i] = false;
+                            } else {
+                                // SigningInfo / other parcelables: null
+                                params[i] = null;
+                            }
+                        }
+                        return ctor.newInstance(params);
+                    } catch (Throwable ignored) {
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+            return null;
         }
     }
 
@@ -767,8 +1095,18 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                 return null;
             }
 
+            // base49: Samsung Health SaSDK should not detect the host
+            // Samsung Account package unless the explicit per-app
+            // fallback toggle is enabled.
+            if (shouldHideHostSamsungAccountForSamsungHealth(packageName)) {
+                return null;
+            }
+
             if ("com.android.vending".equals(packageName)) {
-                return createFakeGooglePlayServicesPackageInfo();
+                // base49 privacy-first: fully fake unless the explicit
+                // host_signing_fallback opt-in is enabled (see
+                // fakeVendingPackageInfo).
+                return fakeVendingPackageInfo(who, method, args, flags);
             }
             
             PackageInfo packageInfo = BlackBoxCore.getBPackageManager().getPackageInfo(packageName, flags, BlackBoxCore.getUserId());
@@ -820,6 +1158,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                 return packageInfo;
             }
             if (AppSystemEnv.isOpenPackage(packageName)) {
+                MethodParameterUtils.replaceUserIdIfNeeded(args, args.length - 1);
                 Object result = method.invoke(who, args);
                 // DevxyzClone 1.1.1 (condition B): same self-identity fix
                 // for the passthrough path - never let the host's real
@@ -834,31 +1173,6 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             return null;
         }
         
-        private boolean shouldAttachSigningInfo(int flags) {
-            // GET_SIGNATURES is deprecated but still used by some libs.
-            final int GET_SIGNATURES = 0x00000040;
-            // GET_SIGNING_CERTIFICATES replaces GET_SIGNATURES on P+.
-            final int GET_SIGNING_CERTIFICATES = 0x08000000;
-            return (flags & (GET_SIGNATURES | GET_SIGNING_CERTIFICATES)) != 0;
-        }
-
-        private void attachSigningInfo(PackageInfo target, PackageInfo source) {
-            if (target == null || source == null) {
-                return;
-            }
-            try {
-                if (source.signingInfo != null) {
-                    target.signingInfo = source.signingInfo;
-                }
-            } catch (Throwable ignored) {
-            }
-            try {
-                if (source.signatures != null && source.signatures.length > 0) {
-                    target.signatures = source.signatures;
-                }
-            } catch (Throwable ignored) {
-            }
-        }
 
         // DevxyzClone fix (round 1 in the frozen fork, ported back in
         // 1.1.1 per STUDY-KATANA-NATIVE condition B): replace a
@@ -907,22 +1221,93 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             }
         }
 
-        private PackageInfo createFakeGooglePlayServicesPackageInfo() {
-            PackageInfo packageInfo = new PackageInfo();
-            packageInfo.packageName = "com.android.vending";
-            packageInfo.versionName = "33.8.16-21";
-            packageInfo.versionCode = 83381621;
-            
-            ApplicationInfo appInfo = new ApplicationInfo();
-            appInfo.packageName = "com.android.vending";
-            appInfo.name = "Google Play Store";
-            appInfo.flags = ApplicationInfo.FLAG_SYSTEM;
-            appInfo.uid = 10001; 
-            packageInfo.applicationInfo = appInfo;
-            
-            Slog.d(TAG, "GetPackageInfo: Providing fake Google Play Services info");
-            return packageInfo;
+    }
+
+
+    // ===== base49 vending fake + host_signing_fallback (shared by
+    // getPackageInfo and getPackageInfoVersioned) =====
+    private static boolean shouldAttachSigningInfo(int flags) {
+        // GET_SIGNATURES is deprecated but still used by some libs.
+        final int GET_SIGNATURES = 0x00000040;
+        // GET_SIGNING_CERTIFICATES replaces GET_SIGNATURES on P+.
+        final int GET_SIGNING_CERTIFICATES = 0x08000000;
+        return (flags & (GET_SIGNATURES | GET_SIGNING_CERTIFICATES)) != 0;
+    }
+
+    private static boolean isHostSigningFallbackEnabled() {
+        try {
+            Context context = BlackBoxCore.getContext();
+            if (context == null) {
+                return false;
+            }
+            String prefsName = context.getPackageName() + "_preferences";
+            return context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+                    .getBoolean("host_signing_fallback", false);
+        } catch (Throwable ignored) {
         }
+        return false;
+    }
+
+    private static PackageInfo tryGetRealHostPackageInfo(Object who, Method method, Object[] args) {
+        try {
+            Object[] argsCopy = args != null ? args.clone() : null;
+            if (argsCopy == null) {
+                return null;
+            }
+            MethodParameterUtils.replaceUserIdIfNeeded(argsCopy, argsCopy.length - 1);
+            Object out = method.invoke(who, argsCopy);
+            return (out instanceof PackageInfo) ? (PackageInfo) out : null;
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static void attachSigningInfo(PackageInfo target, PackageInfo source) {
+        if (target == null || source == null) {
+            return;
+        }
+        try {
+            if (source.signingInfo != null) {
+                target.signingInfo = source.signingInfo;
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            if (source.signatures != null && source.signatures.length > 0) {
+                target.signatures = source.signatures;
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static PackageInfo createFakeGooglePlayServicesPackageInfo() {
+        PackageInfo packageInfo = new PackageInfo();
+        packageInfo.packageName = "com.android.vending";
+        packageInfo.versionName = "33.8.16-21";
+        packageInfo.versionCode = 83381621;
+
+        ApplicationInfo appInfo = new ApplicationInfo();
+        appInfo.packageName = "com.android.vending";
+        appInfo.name = "Google Play Store";
+        appInfo.flags = ApplicationInfo.FLAG_SYSTEM;
+        appInfo.uid = 10001;
+        packageInfo.applicationInfo = appInfo;
+
+        Slog.d(TAG, "GetPackageInfo: Providing fake Google Play Services info");
+        return packageInfo;
+    }
+
+    // base49 vending answer for either getPackageInfo entry point:
+    // fully fake unless host_signing_fallback is explicitly opted in.
+    private static PackageInfo fakeVendingPackageInfo(Object who, Method method, Object[] args, int flags) {
+        PackageInfo fake = createFakeGooglePlayServicesPackageInfo();
+        if (shouldAttachSigningInfo(flags) && isHostSigningFallbackEnabled()) {
+            PackageInfo real = tryGetRealHostPackageInfo(who, method, args);
+            if (real != null) {
+                attachSigningInfo(fake, real);
+            }
+        }
+        return fake;
     }
 
     // Ported: absent from stock NewBlackbox - this AIDL entry point
@@ -946,6 +1331,14 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                 diagLog("getPackageInfoVersioned caller=" + BlackBoxCore.getAppPackageName()
                         + " q=" + packageName + " -> null (katana hidden)");
                 return null;
+            }
+            if (shouldHideHostSamsungAccountForSamsungHealth(packageName)) {
+                diagLog("getPackageInfoVersioned caller=" + BlackBoxCore.getAppPackageName()
+                        + " q=" + packageName + " -> null (samsung account hidden)");
+                return null;
+            }
+            if ("com.android.vending".equals(packageName)) {
+                return fakeVendingPackageInfo(who, method, args, flags);
             }
             PackageInfo packageInfo = BlackBoxCore.getBPackageManager()
                     .getPackageInfo(packageName, flags, BlackBoxCore.getUserId());
@@ -1025,16 +1418,52 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                         + " " + p1 + " vs " + p2 + " -> NO_MATCH (katana hidden)");
                 return PackageManager.SIGNATURE_NO_MATCH;
             }
+            // Merge adaptation: base49 Samsung gate applied here too.
+            if (shouldHideHostSamsungAccountForSamsungHealth(p1)
+                    || shouldHideHostSamsungAccountForSamsungHealth(p2)) {
+                diagLog("checkSignatures caller=" + BlackBoxCore.getAppPackageName()
+                        + " " + p1 + " vs " + p2 + " -> NO_MATCH (samsung account hidden)");
+                return PackageManager.SIGNATURE_NO_MATCH;
+            }
             return method.invoke(who, args);
         }
     }
 
+    // base49: answer with the VIRTUAL uid from the registry. Ours121
+    // forwarded to the real PM (replaceFirstAppPkg + invoke), which
+    // leaks the real Katana/host uid and confirms host packages exist.
+    // Hidden Katana / host Samsung Account answer NameNotFoundException,
+    // this API's documented not-installed signal.
     @ProxyMethod("getPackageUid")
     public static class GetPackageUid extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            MethodParameterUtils.replaceFirstAppPkg(args);
-            return method.invoke(who, args);
+            String packageName = args != null && args.length > 0 ? (String) args[0] : null;
+            if (packageName == null) {
+                return method.invoke(who, args);
+            }
+            if (shouldHideFacebookApp(packageName)
+                    || shouldHideHostSamsungAccountForSamsungHealth(packageName)) {
+                diagLog("getPackageUid caller=" + BlackBoxCore.getAppPackageName()
+                        + " q=" + packageName + " -> NameNotFound (hidden)");
+                throw new PackageManager.NameNotFoundException(packageName);
+            }
+
+            int userId = BActivityThread.getUserId();
+            if (BlackBoxCore.get().isInstalled(packageName, userId)) {
+                ApplicationInfo applicationInfo = BlackBoxCore.getBPackageManager()
+                        .getApplicationInfo(packageName, 0, userId);
+                if (applicationInfo != null) {
+                    return applicationInfo.uid;
+                }
+                throw new PackageManager.NameNotFoundException(packageName);
+            }
+
+            if (BlackBoxCore.getHostPkg().equals(packageName) || AppSystemEnv.isOpenPackage(packageName)) {
+                MethodParameterUtils.replaceUserIdIfNeeded(args, args.length - 1);
+                return method.invoke(who, args);
+            }
+            throw new PackageManager.NameNotFoundException(packageName);
         }
     }
 
@@ -1055,6 +1484,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             if (providerInfo != null)
                 return providerInfo;
             if (AppSystemEnv.isOpenPackage(componentName)) {
+                MethodParameterUtils.replaceUserIdIfNeeded(args, args.length - 1);
                 return method.invoke(who, args);
             }
             return null;
@@ -1071,6 +1501,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             if (receiverInfo != null)
                 return receiverInfo;
             if (AppSystemEnv.isOpenPackage(componentName)) {
+                MethodParameterUtils.replaceUserIdIfNeeded(args, args.length - 1);
                 return method.invoke(who, args);
             }
             return null;
@@ -1087,6 +1518,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             if (activityInfo != null)
                 return activityInfo;
             if (AppSystemEnv.isOpenPackage(componentName)) {
+                MethodParameterUtils.replaceUserIdIfNeeded(args, args.length - 1);
                 return method.invoke(who, args);
             }
             return null;
@@ -1104,6 +1536,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             if (serviceInfo != null)
                 return serviceInfo;
             if (AppSystemEnv.isOpenPackage(componentName)) {
+                MethodParameterUtils.replaceUserIdIfNeeded(args, args.length - 1);
                 return method.invoke(who, args);
             }
             return null;
@@ -1146,6 +1579,11 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                 return null;
             }
 
+            // base49: host Samsung Account invisible to Samsung Health.
+            if (shouldHideHostSamsungAccountForSamsungHealth(packageName)) {
+                return null;
+            }
+
             if (PKG_FACEBOOK_KATANA.equals(packageName) || packageName.equals(BlackBoxCore.getHostPkg())
                     || packageName.equals(BlackBoxCore.getAppPackageName())) {
                 diagLog("getApplicationInfo caller=" + BlackBoxCore.getAppPackageName()
@@ -1157,6 +1595,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                 return applicationInfo;
             }
             if (AppSystemEnv.isOpenPackage(packageName)) {
+                MethodParameterUtils.replaceUserIdIfNeeded(args, args.length - 1);
                 return method.invoke(who, args);
             }
             return null;
@@ -1182,7 +1621,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             String type = MethodParameterUtils.getFirstParam(args, String.class);
             Integer flags = MethodParameterUtils.getFirstParam(args, Integer.class);
             List<ResolveInfo> resolves = BlackBoxCore.getBPackageManager().queryBroadcastReceivers(intent, flags, type, BActivityThread.getUserId());
-            Slog.d(TAG, "queryIntentReceivers: " + resolves);
+            Slog.d(TAG, "queryIntentReceivers count=" + (resolves == null ? 0 : resolves.size()));
 
             
             if (BuildCompat.isN()) {
@@ -1200,6 +1639,18 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             String authority = (String) args[0];
             int flags = MethodParameterUtils.toInt(args[1]);
+            // base49: the public "media" authority is served by the
+            // host's BlackBox MediaProvider under its private authority;
+            // rewrite the returned ProviderInfo back to the public one.
+            if (BlackBoxMediaContract.PUBLIC_AUTHORITY.equals(authority)) {
+                ProviderInfo mediaProviderInfo = BlackBoxCore.getPackageManager()
+                        .resolveContentProvider(BlackBoxMediaContract.getPrivateAuthority(), flags);
+                if (mediaProviderInfo != null) {
+                    mediaProviderInfo = new ProviderInfo(mediaProviderInfo);
+                    mediaProviderInfo.authority = BlackBoxMediaContract.PUBLIC_AUTHORITY;
+                    return mediaProviderInfo;
+                }
+            }
             // Round 4 (ported): the real Katana PlatformProvider must not
             // leak. The stock fallthrough returns the REAL ProviderInfo
             // for every non-virtual authority, which by itself tells SDKs
@@ -1271,33 +1722,37 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         }
     }
 
+    // base49 stored-state answer inside the ours121 no-throw shell:
+    // virtual packages answer their persisted component state (paired
+    // with SetComponentEnabledSetting above), open packages pass
+    // through, hidden/unknown packages answer DEFAULT with a DiagLog
+    // line instead of base49's throw (DevxyzClone 1.1.2 F1).
     @ProxyMethod("getComponentEnabledSetting")
-    public static class getComponentEnabledSetting extends MethodHook {
+    public static class GetComponentEnabledSetting extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            ComponentName componentName = (ComponentName) args[0];
-            String packageName = componentName.getPackageName();
-            ApplicationInfo applicationInfo = BlackBoxCore.getBPackageManager().getApplicationInfo(packageName,0, BActivityThread.getUserId());
-
-
-
-
-
-            if(applicationInfo != null){
+            ComponentName componentName = args != null && args.length > 0
+                    ? (ComponentName) args[0] : null;
+            if (componentName == null) {
                 return PackageManager.COMPONENT_ENABLED_STATE_DEFAULT;
             }
+            String packageName = componentName.getPackageName();
+            if (shouldHideFacebookApp(packageName)
+                    || shouldHideHostSamsungAccountForSamsungHealth(packageName)) {
+                diagLog("getComponentEnabledSetting caller=" + BActivityThread.getAppPackageName()
+                        + " q=" + packageName
+                        + " cmp=" + componentName.flattenToShortString()
+                        + " -> COMPONENT_ENABLED_STATE_DEFAULT (hidden)");
+                return PackageManager.COMPONENT_ENABLED_STATE_DEFAULT;
+            }
+            if (packageName != null && BlackBoxCore.get().isInstalled(packageName, BlackBoxCore.getUserId())) {
+                return BlackBoxCore.getBPackageManager()
+                        .getComponentEnabledSetting(componentName, BlackBoxCore.getUserId());
+            }
             if (AppSystemEnv.isOpenPackage(componentName)) {
+                MethodParameterUtils.replaceUserIdIfNeeded(args, args.length - 1);
                 return method.invoke(who, args);
             }
-            // DevxyzClone 1.1.2 (F1; STUDY-MUSE-SETTINGS-CRASH candidate
-            // 1a): this was a bare `throw new IllegalArgumentException()` -
-            // the only bare throw in the whole PM hook surface, where
-            // every sibling hook returns null or a default. A routine
-            // miss must never throw into a guest: a caller that does not
-            // armor this specific PM call (e.g. framework code running
-            // during UI composition) dies instantly on it. Answer the
-            // same default the first branch above already returns for
-            // virtual packages, and leave a DiagLog line on record.
             diagLog("getComponentEnabledSetting caller=" + BActivityThread.getAppPackageName()
                     + " q=" + packageName
                     + " cmp=" + componentName.flattenToShortString()
