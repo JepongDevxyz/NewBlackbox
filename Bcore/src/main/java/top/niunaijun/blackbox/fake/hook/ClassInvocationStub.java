@@ -68,26 +68,50 @@ public abstract class ClassInvocationStub implements InvocationHandler, IInjectH
             DiagLog.log("hook-install FAIL " + name + " getWho=null (no target)");
             return;
         }
-        mProxyInvocation = Proxy.newProxyInstance(mBase.getClass().getClassLoader(), MethodParameterUtils.getAllInterface(mBase.getClass()), this);
-        if (!onlyProxy) {
-            inject(mBase, mProxyInvocation);
+        try {
+            mProxyInvocation = Proxy.newProxyInstance(mBase.getClass().getClassLoader(), MethodParameterUtils.getAllInterface(mBase.getClass()), this);
+        } catch (Throwable t) {
+            mInstalled = false;
+            DiagLog.log("hook-install FAIL " + name + " proxy-create threw " + t);
+            return;
         }
-
-        onBindMethod();
-        Class<?>[] declaredClasses = this.getClass().getDeclaredClasses();
-        for (Class<?> declaredClass : declaredClasses) {
-            initAnnotation(declaredClass);
-        }
-        ScanClass scanClass = this.getClass().getAnnotation(ScanClass.class);
-        if (scanClass != null) {
-            for (Class<?> aClass : scanClass.value()) {
-                for (Class<?> declaredClass : aClass.getDeclaredClasses()) {
-                    initAnnotation(declaredClass);
+        // DevxyzClone 1.3.2 (poison-proxy): inject() may PARTIALLY succeed
+        // - e.g. replaceSystemService done, then a later reflective set
+        // throws. The proxy is then LIVE in the guest but, in the old
+        // code, the exception skipped onBindMethod/annotation scan, so it
+        // served every call hook-less (identity/permission answers wrong
+        // with no trace). Binding now runs in finally, unconditionally.
+        boolean injectFailed = false;
+        try {
+            if (!onlyProxy) {
+                inject(mBase, mProxyInvocation);
+            }
+        } catch (Throwable t) {
+            injectFailed = true;
+            DiagLog.log("hook-install PARTIAL " + name + " inject threw " + t
+                    + " - binding hooks anyway (proxy may already be live)");
+        } finally {
+            try {
+                onBindMethod();
+            } catch (Throwable t) {
+                DiagLog.log("hook-install FAIL " + name + " onBindMethod threw " + t);
+            }
+            Class<?>[] declaredClasses = this.getClass().getDeclaredClasses();
+            for (Class<?> declaredClass : declaredClasses) {
+                initAnnotation(declaredClass);
+            }
+            ScanClass scanClass = this.getClass().getAnnotation(ScanClass.class);
+            if (scanClass != null) {
+                for (Class<?> aClass : scanClass.value()) {
+                    for (Class<?> declaredClass : aClass.getDeclaredClasses()) {
+                        initAnnotation(declaredClass);
+                    }
                 }
             }
         }
         mInstalled = true;
-        DiagLog.log("hook-install OK " + name + " hooks=" + mMethodHookMap.size());
+        DiagLog.log("hook-install " + (injectFailed ? "PARTIAL" : "OK") + " " + name
+                + " hooks=" + mMethodHookMap.size());
     }
 
     protected void initAnnotation(Class<?> clazz) {
