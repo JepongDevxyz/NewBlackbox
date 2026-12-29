@@ -32,7 +32,10 @@ import top.niunaijun.blackbox.BlackBoxCore
 import top.niunaijun.blackbox.utils.DiagLog
 import top.niunaijun.blackboxa.R
 import top.niunaijun.blackboxa.data.CloneRecord
+import top.niunaijun.blackboxa.bean.AppInfo
 import top.niunaijun.blackboxa.data.CloneRegistry
+import top.niunaijun.blackboxa.util.SecureEnv
+import top.niunaijun.blackboxa.util.ShortcutUtil
 import top.niunaijun.blackboxa.view.base.BaseActivity
 import top.niunaijun.blackboxa.view.list.ListActivity
 import top.niunaijun.blackboxa.view.main.MainActivity
@@ -204,6 +207,20 @@ class ClonesActivity : BaseActivity() {
     // ------------------------------------------------------------------
 
     private fun installClone(source: String, userId: Int) {
+        // REQUIRE_SECURE_ENV gate (1.3.1): refuse before any install work.
+        if (!source.contains("://") && !File(source).isFile
+                && SecureEnv.isProtected(packageManager, source)) {
+            DiagLog.log("secure-env REFUSED install pkg=$source userId=$userId")
+            MaterialDialog(this).show {
+                title(res = R.string.protected_title)
+                message(text = getString(R.string.protected_msg, hostLabel(source)))
+                positiveButton(res = R.string.done)
+            }
+            lifecycleScope.launch(Dispatchers.IO) {
+                try { BlackBoxCore.get().deleteUser(userId) } catch (e: Exception) { }
+            }
+            return
+        }
         setBusy(true)
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -287,6 +304,16 @@ class ClonesActivity : BaseActivity() {
     }
 
     private fun launchClone(record: CloneRecord) {
+        // Re-check on launch: an update may have added the property.
+        if (SecureEnv.isProtected(packageManager, record.packageName)) {
+            DiagLog.log("secure-env REFUSED launch pkg=${record.packageName} userId=${record.userId}")
+            MaterialDialog(this).show {
+                title(res = R.string.protected_title)
+                message(text = getString(R.string.protected_msg, displayName(record)))
+                positiveButton(res = R.string.done)
+            }
+            return
+        }
         lifecycleScope.launch {
             val ok = withContext(Dispatchers.IO) {
                 try {
@@ -345,6 +372,15 @@ class ClonesActivity : BaseActivity() {
             when (item.itemId) {
                 R.id.clone_open -> {
                     launchClone(record)
+                    true
+                }
+                R.id.clone_shortcut -> {
+                    // ShortcutActivity launches pkg+userId, i.e. this exact clone.
+                    ShortcutUtil.createShortcut(
+                        this, record.userId,
+                        AppInfo(displayName(record), hostIcon(record.packageName),
+                            record.packageName, "", false)
+                    )
                     true
                 }
                 R.id.clone_rename -> {
