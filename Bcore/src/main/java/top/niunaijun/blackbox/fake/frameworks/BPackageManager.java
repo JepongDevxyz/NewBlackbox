@@ -9,6 +9,7 @@ import android.content.pm.ProviderInfo;
 import android.content.pm.ResolveInfo;
 import android.content.pm.ServiceInfo;
 import android.content.pm.Signature;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.RemoteException;
 import android.util.Log;
@@ -44,7 +45,17 @@ public class BPackageManager extends BlackManager<IBPackageManagerService> {
     
     
     private boolean shouldUseFallbackMode() {
-        return transactionThrottler.getFailureCount() >= 2 || !isServiceHealthy();
+        if (transactionThrottler.getFailureCount() >= 2) {
+            return true;
+        }
+
+        if (isServiceHealthy()) {
+            return false;
+        }
+
+        // Service may be uninitialized on first call; attempt a lazy init before falling back.
+        IBPackageManagerService service = getService();
+        return service == null || !isServiceHealthy();
     }
 
     
@@ -382,6 +393,58 @@ public class BPackageManager extends BlackManager<IBPackageManagerService> {
         }
     }
 
+    public void setApplicationEnabledSetting(String packageName, int newState, int flags, int userId) {
+        try {
+            IBPackageManagerService service = getService();
+            if (service == null) {
+                throw new IllegalStateException("PackageManager service is unavailable");
+            }
+            service.setApplicationEnabledSetting(packageName, newState, flags, userId);
+        } catch (RemoteException e) {
+            crash(e);
+            throw new IllegalStateException("Could not set enabled state for " + packageName, e);
+        }
+    }
+
+    public int getApplicationEnabledSetting(String packageName, int userId) {
+        try {
+            IBPackageManagerService service = getService();
+            if (service == null) {
+                throw new IllegalStateException("PackageManager service is unavailable");
+            }
+            return service.getApplicationEnabledSetting(packageName, userId);
+        } catch (RemoteException e) {
+            crash(e);
+            throw new IllegalStateException("Could not read enabled state for " + packageName, e);
+        }
+    }
+
+    public void setComponentEnabledSetting(ComponentName componentName, int newState, int flags, int userId) {
+        try {
+            IBPackageManagerService service = getService();
+            if (service == null) {
+                throw new IllegalStateException("PackageManager service is unavailable");
+            }
+            service.setComponentEnabledSetting(componentName, newState, flags, userId);
+        } catch (RemoteException e) {
+            crash(e);
+            throw new IllegalStateException("Could not set enabled state for " + componentName, e);
+        }
+    }
+
+    public int getComponentEnabledSetting(ComponentName componentName, int userId) {
+        try {
+            IBPackageManagerService service = getService();
+            if (service == null) {
+                throw new IllegalStateException("PackageManager service is unavailable");
+            }
+            return service.getComponentEnabledSetting(componentName, userId);
+        } catch (RemoteException e) {
+            crash(e);
+            throw new IllegalStateException("Could not read enabled state for " + componentName, e);
+        }
+    }
+
     public List<ResolveInfo> queryIntentActivities(Intent intent, int flags, String resolvedType, int userId) {
         
         if (transactionThrottler.shouldThrottle()) {
@@ -501,13 +564,22 @@ public class BPackageManager extends BlackManager<IBPackageManagerService> {
             if (file != null && !file.isEmpty()) {
                 try {
                     
-                    PackageInfo packageInfo = BlackBoxCore.getPackageManager().getPackageArchiveInfo(file, 0);
-                    if (packageInfo != null) {
-                        String packageName = packageInfo.packageName;
-                        String hostPackageName = BlackBoxCore.getHostPkg();
-                        if (packageName.equals(hostPackageName)) {
-                            Log.w(TAG, "Attempt to install BlackBox app detected and blocked: " + packageName);
-                            return new InstallResult().installError("Cannot clone BlackBox app from within BlackBox. This would create infinite recursion and is not allowed for security reasons.");
+                    Uri uri = Uri.parse(file);
+                    String scheme = uri.getScheme();
+                    boolean looksLikeUri = scheme != null && !scheme.isEmpty();
+
+                    // Only run archive precheck for real filesystem paths.
+                    // On Android, passing a content:// URI to getPackageArchiveInfo() produces a broken
+                    // "/content:/..." path and noisy zip/apk parse failures.
+                    if (!looksLikeUri && !file.startsWith("/content:/") && !file.startsWith("content:/")) {
+                        PackageInfo packageInfo = BlackBoxCore.getPackageManager().getPackageArchiveInfo(file, 0);
+                        if (packageInfo != null) {
+                            String packageName = packageInfo.packageName;
+                            String hostPackageName = BlackBoxCore.getHostPkg();
+                            if (packageName.equals(hostPackageName)) {
+                                Log.w(TAG, "Attempt to install BlackBox app detected and blocked: " + packageName);
+                                return new InstallResult().installError("Cannot clone BlackBox app from within BlackBox. This would create infinite recursion and is not allowed for security reasons.");
+                            }
                         }
                     }
                 } catch (Exception e) {
@@ -515,11 +587,16 @@ public class BPackageManager extends BlackManager<IBPackageManagerService> {
                 }
             }
             
-            return getService().installPackageAsUser(file, option, userId);
+            IBPackageManagerService service = getServiceWithFallback();
+            if (service == null) {
+                Log.w(TAG, "PackageManager service is null in installPackageAsUser, returning install error");
+                return new InstallResult().installError("PackageManager service unavailable");
+            }
+            return service.installPackageAsUser(file, option, userId);
         } catch (RemoteException e) {
             crash(e);
         }
-        return null;
+        return new InstallResult().installError("Remote exception during install");
     }
 
     public List<ApplicationInfo> getInstalledApplications(int flags, int userId) {
@@ -544,7 +621,8 @@ public class BPackageManager extends BlackManager<IBPackageManagerService> {
         try {
             getService().clearPackage(packageName, userId);
         } catch (RemoteException e) {
-            e.printStackTrace();
+            throw new IllegalStateException("Could not clear package data for " + packageName
+                    + " user " + userId, e);
         }
     }
 
@@ -560,7 +638,8 @@ public class BPackageManager extends BlackManager<IBPackageManagerService> {
         try {
             getService().uninstallPackageAsUser(packageName, userId);
         } catch (RemoteException e) {
-            e.printStackTrace();
+            throw new IllegalStateException("Could not uninstall " + packageName
+                    + " for user " + userId, e);
         }
     }
 
@@ -568,7 +647,7 @@ public class BPackageManager extends BlackManager<IBPackageManagerService> {
         try {
             getService().uninstallPackage(packageName);
         } catch (RemoteException e) {
-            e.printStackTrace();
+            throw new IllegalStateException("Could not uninstall package " + packageName, e);
         }
     }
 
@@ -832,4 +911,3 @@ public class BPackageManager extends BlackManager<IBPackageManagerService> {
         return info;
     }
 }
-
