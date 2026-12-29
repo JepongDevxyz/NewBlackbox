@@ -22,6 +22,9 @@ interface IBActivityThread {
 
     void finishActivity(IBinder token);
     void handleNewIntent(IBinder token, in Intent intent);
+    // 1.3.2: synthesized activity-result delivery (RESULT_CANCELED for
+    // for-result starts that could not launch virtual-side).
+    void deliverActivityResult(IBinder token, String resultWho, int requestCode, int resultCode, in Intent data);
 
     void scheduleReceiver(in ReceiverData data);
 }
