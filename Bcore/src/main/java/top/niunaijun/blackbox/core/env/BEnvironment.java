@@ -5,7 +5,7 @@ import java.util.Locale;
 
 import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.app.BActivityThread;
-import top.niunaijun.blackbox.utils.FileUtils;
+import top.niunaijun.blackbox.utils.BzFileUtils;
 
 
 public class BEnvironment {
@@ -16,11 +16,11 @@ public class BEnvironment {
     public static File EMPTY_JAR = new File(getCacheDir(), "empty.apk");
 
     public static void load() {
-        FileUtils.mkdirs(sVirtualRoot);
-        FileUtils.mkdirs(sExternalVirtualRoot);
-        FileUtils.mkdirs(getSystemDir());
-        FileUtils.mkdirs(getCacheDir());
-        FileUtils.mkdirs(getProcDir());
+        BzFileUtils.mkdirs(sVirtualRoot);
+        BzFileUtils.mkdirs(sExternalVirtualRoot);
+        BzFileUtils.mkdirs(getSystemDir());
+        BzFileUtils.mkdirs(getCacheDir());
+        BzFileUtils.mkdirs(getProcDir());
     }
 
     public static File getVirtualRoot() {
@@ -55,6 +55,10 @@ public class BEnvironment {
         return new File(getSystemDir(), "uid.conf");
     }
 
+    public static File getAppIdRegistryJournal() {
+        return new File(getSystemDir(), "app-id-registry.journal");
+    }
+
     public static File getSharedUserConf() {
         return new File(getSystemDir(), "shared-user.conf");
     }
@@ -67,6 +71,18 @@ public class BEnvironment {
         return new File(getSystemDir(), "fake-location.conf");
     }
 
+    public static File getPackageEnabledConf() {
+        return new File(getSystemDir(), "package-enabled.conf");
+    }
+
+    public static File getUninstallJournalDir() {
+        return new File(getSystemDir(), "uninstall-transactions");
+    }
+
+    public static File getUserDeletionJournalFile() {
+        return new File(getSystemDir(), "user-deletions.journal");
+    }
+
     public static File getPackageConf(String packageName) {
         return new File(getAppDir(packageName), "package.conf");
     }
@@ -77,6 +93,10 @@ public class BEnvironment {
 
     public static File getUserDir(int userId) {
         return new File(sVirtualRoot, String.format(Locale.CHINA, "data/user/%d", userId));
+    }
+
+    public static File getDeUserDir(int userId) {
+        return new File(sVirtualRoot, String.format(Locale.CHINA, "data/user_de/%d", userId));
     }
 
     public static File getExternalObbDir(String packageName, int userId) {
@@ -99,7 +119,7 @@ public class BEnvironment {
 
     public static File getProcDir(int pid) {
         File file = new File(getProcDir(), String.format(Locale.CHINA, "%d", pid));
-        FileUtils.mkdirs(file);
+        BzFileUtils.mkdirs(file);
         return file;
     }
 
@@ -139,30 +159,8 @@ public class BEnvironment {
         return new File(sVirtualRoot, "data/app/" + packageName + "/base.apk");
     }
 
-
     public static File getSplitApkDir(String packageName) {
         return new File(getAppDir(packageName), "splits");
-    }
-
-    public static File getSplitApkFile(String packageName, String splitFileName) {
-        return new File(getSplitApkDir(packageName), splitFileName);
-    }
-
-
-    public static String[] getInstalledSplitPaths(String packageName) {
-        File dir = getSplitApkDir(packageName);
-        File[] files = dir.listFiles();
-        if (files == null || files.length == 0) {
-            return new String[0];
-        }
-        java.util.Arrays.sort(files);
-        java.util.List<String> paths = new java.util.ArrayList<>(files.length);
-        for (File f : files) {
-            if (f.isFile() && f.getName().endsWith(".apk")) {
-                paths.add(f.getAbsolutePath());
-            }
-        }
-        return paths.toArray(new String[0]);
     }
 
     public static File getAppLibDir(String packageName) {
