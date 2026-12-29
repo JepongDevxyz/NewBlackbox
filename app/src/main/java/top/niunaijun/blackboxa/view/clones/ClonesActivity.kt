@@ -318,13 +318,32 @@ class ClonesActivity : BaseActivity() {
             val ok = withContext(Dispatchers.IO) {
                 try {
                     // 1.3.2 (fix 9): GMS presence per clone launch.
+                    // 1.3.3: repair at launch - a clone born GMS-less
+                    // (failed auto-on, or created before it) stayed
+                    // GMS-less forever; install-if-missing here too.
+                    val core = BlackBoxCore.get()
+                    var gmsInstalled = try {
+                        core.isInstallGms(record.userId)
+                    } catch (e: Exception) {
+                        false
+                    }
+                    if (!gmsInstalled) {
+                        try {
+                            if (core.isSupportGms()) {
+                                val r = core.installGms(record.userId)
+                                DiagLog.log(
+                                    "gms launch-repair userId=${record.userId}" +
+                                        " success=${r.success} msg=${r.msg}"
+                                )
+                                gmsInstalled = core.isInstallGms(record.userId)
+                            }
+                        } catch (e: Exception) {
+                            DiagLog.log("gms launch-repair exception userId=${record.userId} $e")
+                        }
+                    }
                     DiagLog.log(
                         "cloneLaunch pkg=${record.packageName} userId=${record.userId}" +
-                            " gmsInstalled=" + try {
-                                BlackBoxCore.get().isInstallGms(record.userId)
-                            } catch (e: Exception) {
-                                "err"
-                            }
+                            " gmsInstalled=$gmsInstalled"
                     )
                     BlackBoxCore.get().launchApk(record.packageName, record.userId)
                 } catch (e: Exception) {
@@ -440,6 +459,40 @@ class ClonesActivity : BaseActivity() {
                 } catch (e: Exception) {
                     false
                 }
+                // DevxyzClone 1.3.3: GMS version in clone vs host, and a
+                // computed availability verdict mirroring
+                // GoogleApiAvailability's checks against the answers the
+                // clone's PM would give (presence, enabled, version).
+                // Computed, not faked: no Play Services lib on classpath.
+                val cloneGmsPi = if (gms) try {
+                    BlackBoxCore.getBPackageManager()
+                        .getPackageInfo("com.google.android.gms", 0, record.userId)
+                } catch (e: Exception) {
+                    null
+                } else null
+                val hostGmsPi = try {
+                    packageManager.getPackageInfo("com.google.android.gms", 0)
+                } catch (e: Exception) {
+                    null
+                }
+                fun piVersion(pi: android.content.pm.PackageInfo?): String {
+                    if (pi == null) return "WALA"
+                    val code = if (android.os.Build.VERSION.SDK_INT >= 28) {
+                        pi.longVersionCode
+                    } else {
+                        pi.versionCode.toLong()
+                    }
+                    return "${pi.versionName ?: "?"} ($code)"
+                }
+                val gmsVerdict = when {
+                    !gms || cloneGmsPi == null ->
+                        "SERVICE_MISSING (1) - wala sa clone"
+                    cloneGmsPi.applicationInfo?.enabled == false ->
+                        "SERVICE_DISABLED (3)"
+                    cloneGmsPi.versionCode <= 0 ->
+                        "SERVICE_VERSION_UPDATE_REQUIRED (2) - version 0 ang sagot ng clone PM"
+                    else -> "SUCCESS (0) - ayon sa clone PM answers"
+                }
                 val webViewPkg = try {
                     if (android.os.Build.VERSION.SDK_INT >= 26) {
                         android.webkit.WebView.getCurrentWebViewPackage()?.packageName
@@ -469,6 +522,9 @@ class ClonesActivity : BaseActivity() {
                     append("Package: ").append(record.packageName).append("\n")
                     append("Google services (GMS) sa clone: ")
                         .append(if (gms) "MERON" else "WALA").append("\n")
+                    append("GMS version sa clone: ").append(piVersion(cloneGmsPi)).append("\n")
+                    append("GMS version sa phone: ").append(piVersion(hostGmsPi)).append("\n")
+                    append("GMS availability (computed): ").append(gmsVerdict).append("\n")
                     append("WebView provider: ").append(webViewPkg ?: "hindi mabasa").append("\n")
                     append("INTERNET permission ng DevxyzClone: ")
                         .append(if (internet) "GRANTED" else "DENIED").append("\n")
@@ -484,7 +540,9 @@ class ClonesActivity : BaseActivity() {
                 }
                 DiagLog.log(
                     "loginTest pkg=${record.packageName} userId=${record.userId}" +
-                        " gms=$gms webview=$webViewPkg internet=$internet" +
+                        " gms=$gms cloneGms=${piVersion(cloneGmsPi)}" +
+                        " hostGms=${piVersion(hostGmsPi)} verdict=$gmsVerdict" +
+                        " webview=$webViewPkg internet=$internet" +
                         " clones=$cloneCount running=$running"
                 )
                 text
