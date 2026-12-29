@@ -86,6 +86,19 @@ public class GmsCore {
             }
             DiagLog.log("gms-install pkg=" + packageName + " success=" + installResult.success
                     + " msg=" + installResult.msg);
+            // DevxyzClone 1.3.3: success=true with no registration is
+            // the exact failure her toast reported; name it loudly.
+            try {
+                boolean registered = blackBoxCore.isInstalled(packageName, userId);
+                DiagLog.log("gms-install verify pkg=" + packageName
+                        + " registered=" + registered + " userId=" + userId);
+                if (installResult.success && !registered) {
+                    if (failures.length() > 0) failures.append("; ");
+                    failures.append(packageName).append(": install reported success but not registered");
+                }
+            } catch (Throwable t) {
+                DiagLog.log("gms-install verify exception pkg=" + packageName + " : " + t);
+            }
             if (!installResult.success) {
                 if (failures.length() > 0) failures.append("; ");
                 failures.append(packageName).append(": ").append(installResult.msg);
@@ -118,8 +131,15 @@ public class GmsCore {
                 android.content.pm.ApplicationInfo ai = BlackBoxCore.getContext()
                         .getPackageManager().getApplicationInfo(probe, 0);
                 int splits = ai.splitSourceDirs != null ? ai.splitSourceDirs.length : 0;
+                String hostVersion = "unknown";
+                try {
+                    PackageInfo hostPi = BlackBoxCore.getContext().getPackageManager()
+                            .getPackageInfo(probe, 0);
+                    hostVersion = hostPi.versionName + " (" + hostPi.versionCode + ")";
+                } catch (Throwable ignored) {
+                }
                 DiagLog.log("gms-install hostinfo pkg=" + probe + " splits=" + splits
-                        + " src=" + ai.sourceDir);
+                        + " version=" + hostVersion + " src=" + ai.sourceDir);
             } catch (Throwable t) {
                 DiagLog.log("gms-install hostinfo pkg=" + probe + " exception=" + t);
             }
