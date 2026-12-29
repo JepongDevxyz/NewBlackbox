@@ -1,8 +1,10 @@
 package top.niunaijun.blackbox.core;
 
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import top.niunaijun.blackbox.BlackBoxCore;
@@ -132,6 +134,79 @@ public class GmsCore {
     public static void uninstallGApps(int userId) {
         uninstallPackages(GOOGLE_SERVICE, userId);
         uninstallPackages(GOOGLE_APP, userId);
+    }
+
+    public static boolean hasGmsTraces(int userId) {
+        BlackBoxCore blackBoxCore = BlackBoxCore.get();
+
+        Set<String> known = new HashSet<>();
+        known.addAll(GOOGLE_SERVICE);
+        known.addAll(GOOGLE_APP);
+
+        for (String pkg : known) {
+            try {
+                if (blackBoxCore.isInstalled(pkg, userId)) {
+                    return true;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+
+        try {
+            List<PackageInfo> installed = blackBoxCore.getInstalledPackages(0, userId);
+            for (PackageInfo pi : installed) {
+                if (pi == null || pi.packageName == null) {
+                    continue;
+                }
+                String pkg = pi.packageName;
+                if (VENDING_PKG.equals(pkg) || pkg.startsWith("com.google.android.")) {
+                    return true;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+
+        return false;
+    }
+
+    /**
+     * Best-effort cleanup: clears package data and uninstalls known Google packages
+     * for the given virtual user. Intended for "wipe" UX.
+     */
+    public static void wipeGApps(int userId) {
+        BlackBoxCore blackBoxCore = BlackBoxCore.get();
+
+        Set<String> toRemove = new HashSet<>();
+        toRemove.addAll(GOOGLE_SERVICE);
+        toRemove.addAll(GOOGLE_APP);
+
+        try {
+            List<PackageInfo> installed = blackBoxCore.getInstalledPackages(0, userId);
+            for (PackageInfo pi : installed) {
+                if (pi == null || pi.packageName == null) {
+                    continue;
+                }
+                String pkg = pi.packageName;
+                if (VENDING_PKG.equals(pkg) || pkg.startsWith("com.google.android.")) {
+                    toRemove.add(pkg);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+
+        for (String pkg : toRemove) {
+            try {
+                blackBoxCore.clearPackage(pkg, userId);
+            } catch (Throwable ignored) {
+            }
+        }
+
+        for (String pkg : toRemove) {
+            try {
+                blackBoxCore.uninstallPackageAsUser(pkg, userId);
+            } catch (Throwable ignored) {
+            }
+        }
     }
 
     public static void remove(String packageName) {
