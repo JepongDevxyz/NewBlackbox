@@ -147,6 +147,12 @@ public class ActivityManagerCommonProxy {
             if (callerPackage == null || callerPackage.equals(BlackBoxCore.getHostPkg())) {
                 return false;
             }
+            // 1.3.2: an explicit component inside the caller's own package
+            // is an in-app screen, not a web escape - never rewrite it.
+            ComponentName explicit = intent.getComponent();
+            if (explicit != null && callerPackage.equals(explicit.getPackageName())) {
+                return false;
+            }
             String data = intent.getDataString();
             if (data == null) {
                 return false;
@@ -169,9 +175,54 @@ public class ActivityManagerCommonProxy {
                     || host.equals("meta.com") || host.endsWith("oculus.com")) {
                 return true;
             }
+            // DevxyzClone 1.3.2 (generalized OAuth web route): the Custom
+            // Tabs service is killed for clone callers, so EVERY login SDK
+            // falls back to a plain ACTION_VIEW. Non-FB auth VIEWs were
+            // then eaten by the virtual SetupWizard WebDialogActivity or
+            // escaped to host Chrome with the result stripped and the
+            // redirect scheme unreturnable - Google/TikTok/VK/Moonton
+            // login could never complete. Route known auth hosts, and any
+            // VIEW still carrying Custom Tabs extras (an SDK login tab
+            // that lost its service), into the in-container
+            // OAuthWebActivity instead. Generic browsing links (no auth
+            // host, no Custom Tabs extras) are untouched.
+            if (host.equals("accounts.google.com")
+                    || host.equals("open.tiktokapis.com")
+                    || host.equals("oauth.vk.com")
+                    || host.equals("id.vk.com")) {
+                return true;
+            }
+            if (hasCustomTabsExtras(intent)) {
+                return true;
+            }
         } catch (Throwable ignored) {
         }
         return false;
+    }
+
+    // 1.3.2: Custom Tabs session extras mark an SDK login tab even when
+    // the auth host is not in the known list above.
+    private static boolean hasCustomTabsExtras(Intent intent) {
+        try {
+            return intent.hasExtra("android.support.customtabs.extra.SESSION")
+                    || intent.hasExtra("androidx.browser.customtabs.extra.SESSION");
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    // 1.3.2: scheme+host only for DiagLog - full VIEW/OAuth URLs carry
+    // codes and tokens in the query/fragment and must never be logged.
+    private static String safeDataForLog(Intent intent) {
+        try {
+            android.net.Uri uri = intent != null ? intent.getData() : null;
+            if (uri == null) {
+                return "null";
+            }
+            return uri.getScheme() + "://" + uri.getHost();
+        } catch (Throwable ignored) {
+            return "?";
+        }
     }
 
     private static void fbDiagLog(String msg) {
@@ -267,14 +318,14 @@ public class ActivityManagerCommonProxy {
                             + " cmp=" + intent.getComponent()
                             + " act=" + intent.getAction()
                             + " flags=0x" + Integer.toHexString(intent.getFlags())
-                            + " data=" + intent.getDataString());
+                            + " data=" + safeDataForLog(intent));
                 }
                 if (viewEscape || (tgtPkg != null && callerPkg != null && !tgtPkg.equals(callerPkg))) {
                     fbDiagLog("startActivity caller=" + callerPkg
                             + " -> target=" + tgtPkg
                             + " cmp=" + intent.getComponent()
                             + " act=" + intent.getAction()
-                            + " data=" + intent.getDataString());
+                            + " data=" + safeDataForLog(intent));
                 }
             } catch (Throwable ignored) {
             }
@@ -304,11 +355,16 @@ public class ActivityManagerCommonProxy {
                     oauthRewritten.putExtra("oauth_url", intent.getDataString());
                     oauthRewritten.putExtra("oauth_user_id", BActivityThread.getUserId());
                     oauthRewritten.putExtra("oauth_for_result", rc >= 0);
+                    // 1.3.2: caller package rides along so the non-result
+                    // return seam can address the redirect back to the
+                    // exact clone app that started the login.
+                    oauthRewritten.putExtra("oauth_caller_package",
+                            BActivityThread.getAppPackageName());
                     replaceIntentArg(args, intent, oauthRewritten);
                     fbDiagLog("startActivity OAuth REWRITTEN to in-container WebView preResolve=true caller="
                             + BActivityThread.getAppPackageName()
                             + " forResult=" + (rc >= 0)
-                            + " url=" + intent.getDataString());
+                            + " data=" + safeDataForLog(intent));
                     return method.invoke(who, args);
                 } catch (Throwable ignored) {
                 }
@@ -402,22 +458,24 @@ public class ActivityManagerCommonProxy {
                     // this caller (Katana cloned, non-Meta caller); in
                     // every other state the 1.1.0 block is unchanged.
                     if (shouldBlockFacebookNativeLaunch(intent)) {
-                        if (isKatanaNativeRouteActive()) {
-                            fbDiagLog("startActivity katana launch ALLOWED caller="
-                                    + BActivityThread.getAppPackageName()
-                                    + " pkg=" + intent.getPackage()
-                                    + " cmp=" + intent.getComponent()
-                                    + " act=" + intent.getAction()
-                                    + " reason=katana-cloned native-route");
-                        } else {
-                            fbDiagLog("startActivity BLOCKED katana launch caller="
-                                    + BActivityThread.getAppPackageName()
-                                    + " pkg=" + intent.getPackage()
-                                    + " cmp=" + intent.getComponent()
-                                    + " act=" + intent.getAction()
-                                    + " reason=native-route-inactive");
-                            return getStartIntentNotResolvedCode();
-                        }
+                        // DevxyzClone 1.3.2: fail CLOSED regardless of
+                        // native-route state. This branch is only reached
+                        // when virtual resolution already FAILED, so
+                        // falling through here launches the REAL Katana
+                        // under the host identity (key-hash rejection,
+                        // result lost) - the old native-route "ALLOWED"
+                        // fallthrough was exactly that escape. Blocking
+                        // makes the SDK take its web-dialog fallback,
+                        // which the OAuth rewrite above now serves
+                        // in-container. Predicate semantics unchanged.
+                        fbDiagLog("startActivity BLOCKED katana launch caller="
+                                + BActivityThread.getAppPackageName()
+                                + " pkg=" + intent.getPackage()
+                                + " cmp=" + intent.getComponent()
+                                + " act=" + intent.getAction()
+                                + " reason=virtual-resolution-failed nativeRoute="
+                                + isKatanaNativeRouteActive());
+                        return getStartIntentNotResolvedCode();
                     }
 
                     launchOpenHostActivityInOwnTaskIfNeeded(intent, args);
@@ -483,7 +541,7 @@ public class ActivityManagerCommonProxy {
             // the resolution-failure branch before this is called; this keeps
             // that ordering invariant local to the host-launch path too.
             if (isOAuthWebEscape(intent)
-                    || (shouldBlockFacebookNativeLaunch(intent) && !isKatanaNativeRouteActive())) {
+                    || shouldBlockFacebookNativeLaunch(intent)) {
                 return;
             }
             ResolveInfo hostResolve = BlackBoxCore.getContext().getPackageManager()

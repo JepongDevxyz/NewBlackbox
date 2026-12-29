@@ -163,6 +163,16 @@ public class HCallbackProxy implements IInjectHook, Handler.Callback {
                             if (data != null && data.getExtras() != null) {
                                 keys = String.valueOf(data.getExtras().keySet());
                             }
+                            // 1.3.2: + data scheme/host (never query -
+                            // OAuth results carry tokens there).
+                            String dataWhere = "null";
+                            try {
+                                if (data != null && data.getData() != null) {
+                                    dataWhere = data.getData().getScheme()
+                                            + "://" + data.getData().getHost();
+                                }
+                            } catch (Throwable ignored) {
+                            }
                             DiagLog.log("sendResult pkg=" + BActivityThread.getAppPackageName()
                                     + " who=" + (who != null ? String.valueOf(who) : "null")
                                     + " rc=" + (rc instanceof Number
@@ -170,6 +180,7 @@ public class HCallbackProxy implements IInjectHook, Handler.Callback {
                                     + " resultCode=" + (code instanceof Number
                                             ? String.valueOf(((Number) code).intValue()) : "?")
                                     + " hasData=" + (data != null)
+                                    + " data=" + dataWhere
                                     + " keys=" + keys);
                         } catch (Throwable ignored) {
                         }

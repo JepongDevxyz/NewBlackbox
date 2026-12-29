@@ -19,6 +19,7 @@ import top.niunaijun.blackbox.fake.hook.BinderInvocationStub;
 import top.niunaijun.blackbox.fake.hook.ScanClass;
 import top.niunaijun.blackbox.fake.hook.MethodHook;
 import top.niunaijun.blackbox.fake.hook.ProxyMethod;
+import top.niunaijun.blackbox.utils.DiagLog;
 import top.niunaijun.blackbox.utils.MethodParameterUtils;
 import top.niunaijun.blackbox.utils.Slog;
 
@@ -44,6 +45,59 @@ public class IConnectivityManagerProxy extends BinderInvocationStub {
     @Override
     public boolean isBadEnv() {
         return false;
+    }
+
+    // DevxyzClone 1.3.2 (connectivity callbacks): IConnectivityManager
+    // AIDL - requestNetwork / registerNetworkCallback /
+    // registerDefaultNetworkCallback RETURN NetworkRequest (the request
+    // actually registered) and take a callingPackage the service
+    // validates against the calling uid. Guest package names fail that
+    // validation, the old hooks caught the throw and returned Integer 0,
+    // and the guest framework died on ClassCastException / never got
+    // its callback - "no network" inside login SDKs. Fix: rewrite the
+    // calling identity guest->host before forwarding, forward the real
+    // result, and on failure return a type-correct fallback (the
+    // caller's own NetworkRequest arg, else a built one; null for void).
+    private static void rewriteCallingIdentity(Object[] args) {
+        try {
+            MethodParameterUtils.replaceFirstAppPkg(args);
+        } catch (Throwable ignored) {
+        }
+        try {
+            MethodParameterUtils.replaceAppUid(args);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static Throwable unwrap(Throwable e) {
+        if (e instanceof java.lang.reflect.InvocationTargetException
+                && ((java.lang.reflect.InvocationTargetException) e).getCause() != null) {
+            return ((java.lang.reflect.InvocationTargetException) e).getCause();
+        }
+        return e;
+    }
+
+    private static Object networkRequestFallback(Method method, Object[] args, String what, Throwable err) {
+        DiagLog.log("connectivity " + what + " FAIL err=" + err
+                + " -> type-correct fallback");
+        Class<?> rt = method != null ? method.getReturnType() : null;
+        if (rt == null || rt == Void.TYPE) {
+            return null;
+        }
+        if (args != null) {
+            for (Object arg : args) {
+                if (arg != null && rt.isInstance(arg)) {
+                    return arg;
+                }
+            }
+        }
+        try {
+            return new android.net.NetworkRequest.Builder()
+                    .addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .build();
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     
@@ -521,41 +575,14 @@ public class IConnectivityManagerProxy extends BinderInvocationStub {
     public static class RequestNetwork extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            Slog.d(TAG, "Intercepting requestNetwork call for internet access");
+            rewriteCallingIdentity(args);
             try {
-                
                 Object result = method.invoke(who, args);
-                if (result != null) {
-                    Slog.d(TAG, "requestNetwork succeeded via original method");
-                    return result;
-                }
-                
-                
-                Slog.w(TAG, "requestNetwork failed, creating fallback result");
-                return createMockNetworkRequestResult();
-                
-            } catch (Exception e) {
-                Slog.w(TAG, "Error in requestNetwork, creating fallback: " + e.getMessage());
-                return createMockNetworkRequestResult();
+                return result != null ? result
+                        : networkRequestFallback(method, args, "requestNetwork(null)", null);
+            } catch (Throwable e) {
+                return networkRequestFallback(method, args, "requestNetwork", unwrap(e));
             }
-        }
-        
-        private Object createMockNetworkRequestResult() {
-            try {
-                
-                
-                if (android.os.Build.VERSION.SDK_INT >= 21) {
-                    
-                    Class<?> networkRequestClass = Class.forName("android.net.NetworkRequest");
-                    if (networkRequestClass != null) {
-                        Slog.d(TAG, "Created fallback NetworkRequest for internet access");
-                        return null; 
-                    }
-                }
-            } catch (Exception e) {
-                Slog.w(TAG, "Could not create NetworkRequest fallback: " + e.getMessage());
-            }
-            return null;
         }
     }
 
@@ -564,16 +591,13 @@ public class IConnectivityManagerProxy extends BinderInvocationStub {
     public static class RegisterNetworkCallback extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            Slog.d(TAG, "Intercepting registerNetworkCallback for internet access");
+            rewriteCallingIdentity(args);
             try {
-                
                 Object result = method.invoke(who, args);
-                Slog.d(TAG, "Network callback registration successful");
-                return result;
-            } catch (Exception e) {
-                Slog.w(TAG, "Network callback registration failed: " + e.getMessage());
-                
-                return 0;
+                return result != null ? result
+                        : networkRequestFallback(method, args, "registerNetworkCallback(null)", null);
+            } catch (Throwable e) {
+                return networkRequestFallback(method, args, "registerNetworkCallback", unwrap(e));
             }
         }
     }
@@ -583,16 +607,13 @@ public class IConnectivityManagerProxy extends BinderInvocationStub {
     public static class RegisterDefaultNetworkCallback extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            Slog.d(TAG, "Intercepting registerDefaultNetworkCallback for internet access");
+            rewriteCallingIdentity(args);
             try {
-                
                 Object result = method.invoke(who, args);
-                Slog.d(TAG, "Default network callback registration successful");
-                return result;
-            } catch (Exception e) {
-                Slog.w(TAG, "Default network callback registration failed: " + e.getMessage());
-                
-                return 0;
+                return result != null ? result
+                        : networkRequestFallback(method, args, "registerDefaultNetworkCallback(null)", null);
+            } catch (Throwable e) {
+                return networkRequestFallback(method, args, "registerDefaultNetworkCallback", unwrap(e));
             }
         }
     }
@@ -602,6 +623,9 @@ public class IConnectivityManagerProxy extends BinderInvocationStub {
     public static class GetActiveNetworkInfoForUid extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            // 1.3.2: uid arg is the calling identity here (no
+            // callingPackage in this AIDL) - map virtual uid -> host uid.
+            rewriteCallingIdentity(args);
             Slog.d(TAG, "Intercepting getActiveNetworkInfoForUid for internet access");
             try {
                 
@@ -645,16 +669,13 @@ public class IConnectivityManagerProxy extends BinderInvocationStub {
     public static class AddDefaultNetworkActiveListener extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            Slog.d(TAG, "Intercepting addDefaultNetworkActiveListener for internet access");
+            rewriteCallingIdentity(args);
             try {
-                
-                Object result = method.invoke(who, args);
-                Slog.d(TAG, "Default network active listener added successfully");
-                return result;
-            } catch (Exception e) {
-                Slog.w(TAG, "Default network active listener failed: " + e.getMessage());
-                
-                return 0;
+                return method.invoke(who, args);
+            } catch (Throwable e) {
+                // Void AIDL: null, never Integer (1.3.2).
+                DiagLog.log("connectivity addDefaultNetworkActiveListener FAIL err=" + unwrap(e));
+                return null;
             }
         }
     }
@@ -664,16 +685,13 @@ public class IConnectivityManagerProxy extends BinderInvocationStub {
     public static class RemoveDefaultNetworkActiveListener extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            Slog.d(TAG, "Intercepting removeDefaultNetworkActiveListener for internet access");
+            rewriteCallingIdentity(args);
             try {
-                
-                Object result = method.invoke(who, args);
-                Slog.d(TAG, "Default network active listener removed successfully");
-                return result;
-            } catch (Exception e) {
-                Slog.w(TAG, "Default network active listener removal failed: " + e.getMessage());
-                
-                return 0;
+                return method.invoke(who, args);
+            } catch (Throwable e) {
+                // Void AIDL: null, never Integer (1.3.2).
+                DiagLog.log("connectivity removeDefaultNetworkActiveListener FAIL err=" + unwrap(e));
+                return null;
             }
         }
     }
@@ -753,39 +771,21 @@ public class IConnectivityManagerProxy extends BinderInvocationStub {
     }
 
     
-    @ProxyMethod("registerNetworkCallback")
-    public static class RegisterNetworkCallbackWithRequest extends MethodHook {
-        @Override
-        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            Slog.d(TAG, "Intercepting registerNetworkCallback with NetworkRequest for internet access");
-            try {
-                
-                Object result = method.invoke(who, args);
-                Slog.d(TAG, "Network callback registration with request successful");
-                return result;
-            } catch (Exception e) {
-                Slog.w(TAG, "Network callback registration with request failed: " + e.getMessage());
-                
-                return 0;
-            }
-        }
-    }
+    // 1.3.2: duplicate registerNetworkCallback hook removed - it
+    // silently overwrote RegisterNetworkCallback in the hook map.
 
     
     @ProxyMethod("unregisterNetworkCallback")
     public static class UnregisterNetworkCallback extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            Slog.d(TAG, "Intercepting unregisterNetworkCallback for internet access");
+            rewriteCallingIdentity(args);
             try {
-                
-                Object result = method.invoke(who, args);
-                Slog.d(TAG, "Network callback unregistration successful");
-                return result;
-            } catch (Exception e) {
-                Slog.w(TAG, "Network callback unregistration failed: " + e.getMessage());
-                
-                return 0;
+                return method.invoke(who, args);
+            } catch (Throwable e) {
+                // Void AIDL: null, never Integer (1.3.2).
+                DiagLog.log("connectivity unregisterNetworkCallback FAIL err=" + unwrap(e));
+                return null;
             }
         }
     }

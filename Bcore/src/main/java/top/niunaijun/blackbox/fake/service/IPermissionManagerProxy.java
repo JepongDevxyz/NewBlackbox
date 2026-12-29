@@ -22,6 +22,15 @@ import top.niunaijun.blackbox.utils.compat.BuildCompat;
 
 public class IPermissionManagerProxy extends BinderInvocationStub {
     public static final String TAG = "IPermissionManagerProxy";
+    // 1.3.2: network grant answers logged once per process per entry.
+    private static final java.util.Set<String> sNetGrantLogged =
+            java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+
+    private static void diagNetGrantOnce(String entry, Object permission) {
+        if (sNetGrantLogged.add(entry + "|" + permission)) {
+            DiagLog.log(entry + " NET granted perm=" + permission);
+        }
+    }
 
     private static final String P = "permissionmgr";
 
@@ -36,9 +45,19 @@ public class IPermissionManagerProxy extends BinderInvocationStub {
 
     @Override
     protected void inject(Object baseInvocation, Object proxyInvocation) {
-        replaceSystemService("permissionmgr");
-        BRActivityThread.getWithException()._set_sPermissionManager(proxyInvocation);
-        
+        // DevxyzClone 1.3.2: guarded per step - a throw between service
+        // replacement and the sPermissionManager set used to leave a
+        // live hook-less proxy answering permission checks raw.
+        try {
+            replaceSystemService("permissionmgr");
+        } catch (Throwable t) {
+            DiagLog.log("iperm inject replaceSystemService FAIL " + t);
+        }
+        try {
+            BRActivityThread.getWithException()._set_sPermissionManager(proxyInvocation);
+        } catch (Throwable t) {
+            DiagLog.log("iperm inject sPermissionManager set FAIL " + t);
+        }
     }
 
     @Override
@@ -78,7 +97,7 @@ public class IPermissionManagerProxy extends BinderInvocationStub {
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             if (args != null && args.length > 0 && args[0] instanceof String
                     && isNetworkPermission((String) args[0])) {
-                DiagLog.log("checkPermission(permMgr) NET granted perm=" + args[0]);
+                diagNetGrantOnce("checkPermission(permMgr)", args[0]);
                 return PackageManager.PERMISSION_GRANTED;
             }
             MethodParameterUtils.replaceFirstAppPkg(args);
@@ -93,7 +112,7 @@ public class IPermissionManagerProxy extends BinderInvocationStub {
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             if (args != null && args.length > 0 && args[0] instanceof String
                     && isNetworkPermission((String) args[0])) {
-                DiagLog.log("checkUidPermission(permMgr) NET granted perm=" + args[0]);
+                diagNetGrantOnce("checkUidPermission(permMgr)", args[0]);
                 return PackageManager.PERMISSION_GRANTED;
             }
             MethodParameterUtils.replaceAppUid(args);

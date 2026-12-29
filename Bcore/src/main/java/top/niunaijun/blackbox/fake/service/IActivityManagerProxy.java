@@ -74,6 +74,15 @@ import static android.content.pm.PackageManager.PERMISSION_GRANTED;
 @ScanClass(ActivityManagerCommonProxy.class)
 public class IActivityManagerProxy extends ClassInvocationStub {
     public static final String TAG = "ActivityManagerStub";
+    // 1.3.2: network grant answers logged once per process per entry.
+    private static final java.util.Set<String> sNetGrantLogged =
+            java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+
+    private static void diagNetGrantOnce(String entry, Object permission) {
+        if (sNetGrantLogged.add(entry + "|" + permission)) {
+            DiagLog.log(entry + " NET granted perm=" + permission);
+        }
+    }
 
     private static final String PKG_SAMSUNG_HEALTH = "com.sec.android.app.shealth";
     private static final String PKG_SAMSUNG_ACCOUNT = "com.osp.app.signin";
@@ -1067,7 +1076,7 @@ public class IActivityManagerProxy extends ClassInvocationStub {
             // on Android 15/16 for this engine lineage.
             if (isNetworkPermission(permission)) {
                 Slog.d(TAG, "ActivityManager checkPermission: Granting network permission: " + permission);
-                DiagLog.log("checkPermission NET granted perm=" + permission);
+                diagNetGrantOnce("checkPermission(AMS)", permission);
                 return PackageManager.PERMISSION_GRANTED;
             }
             
@@ -1109,7 +1118,7 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                 for (Object arg : args) {
                     if (arg instanceof String && isNetworkPermission((String) arg)) {
                         Slog.d(TAG, "ActivityManager checkPermissionForDevice: Granting network permission: " + arg);
-                        DiagLog.log("checkPermissionForDevice NET granted perm=" + arg);
+                        diagNetGrantOnce("checkPermissionForDevice(AMS)", arg);
                         return PackageManager.PERMISSION_GRANTED;
                     }
                 }

@@ -437,6 +437,53 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         DiagLog.log(msg);
     }
 
+    // DevxyzClone 1.3.2 (fix 9): network-permission grant answers logged
+    // ONCE per process per entry point - the old every-call DiagLog was
+    // file IO on a hot path and buried the login evidence.
+    private static final java.util.Set<String> sNetGrantLogged =
+            java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+
+    private static void diagNetGrantOnce(String entry, String permission, String pkg) {
+        if (sNetGrantLogged.add(entry + "|" + permission)) {
+            diagLog(entry + " NET granted perm=" + permission + " pkg=" + pkg
+                    + " caller=" + BlackBoxCore.getAppPackageName());
+        }
+    }
+
+    // DevxyzClone 1.3.2 (fix 7): WebView provider packages pass through
+    // to the host PM. The open list names Google/AOSP/Huawei providers,
+    // but Honor/MagicOS ships its own (name contains "webview"); hiding
+    // it makes WebView provider resolution fail inside clones.
+    private static boolean isWebViewProviderPackage(String packageName) {
+        return packageName != null
+                && packageName.toLowerCase().contains("webview");
+    }
+
+    // DevxyzClone 1.3.2 (fix 7 evidence): log the visibility answer for
+    // app-to-app login targets ONCE per process per package. Visibility
+    // itself is NOT changed this round - this is next round's evidence.
+    private static final java.util.Set<String> sProbeLogged =
+            java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+
+    private static void diagProbeAnswer(String packageName, boolean visible, String via) {
+        if (packageName == null) {
+            return;
+        }
+        if (!("com.whatsapp".equals(packageName)
+                || "com.zhiliaoapp.musically".equals(packageName)
+                || "com.ss.android.ugc.trill".equals(packageName)
+                || "com.vkontakte.android".equals(packageName)
+                || "com.google.android.gms".equals(packageName))) {
+            return;
+        }
+        if (sProbeLogged.add(packageName + "|" + via)) {
+            diagLog("pmProbe caller=" + BlackBoxCore.getAppPackageName()
+                    + " q=" + packageName
+                    + " answer=" + (visible ? "visible" : "hidden")
+                    + " via=" + via);
+        }
+    }
+
     private static String diagKeyHash(android.content.pm.Signature[] sigs) {
         if (sigs == null || sigs.length == 0) {
             return "none";
@@ -491,7 +538,10 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             return "pkg=" + intent.getPackage()
                     + " cmp=" + (intent.getComponent() != null ? intent.getComponent().flattenToShortString() : null)
                     + " act=" + intent.getAction()
-                    + " data=" + intent.getDataString();
+                    // 1.3.2: scheme+host only, never the full data URL.
+                    + " data=" + (intent.getData() != null
+                            ? intent.getData().getScheme() + "://" + intent.getData().getHost()
+                            : null);
         } catch (Throwable t) {
             return "err";
         }
@@ -508,20 +558,40 @@ public class IPackageManagerProxy extends BinderInvocationStub {
 
     @Override
     protected void inject(Object baseInvocation, Object proxyInvocation) {
-        BRActivityThread.get()._set_sPackageManager(proxyInvocation);
-        replaceSystemService("package");
-        Object systemContext = BRActivityThread.get(BlackBoxCore.mainThread()).getSystemContext();
-        BRContextImpl.get(systemContext).getPackageManager();
-        PackageManager packageManager = BRContextImpl.get(systemContext).mPackageManager();
-        if (packageManager != null) {
-            BRPackageManager.get().disableApplicationInfoCache();
-            try {
-                Reflector.on("android.app.ApplicationPackageManager")
-                        .field("mPM")
-                        .set(packageManager, proxyInvocation);
-            } catch (Exception e) {
-                e.printStackTrace();
+        // DevxyzClone 1.3.2: every step guarded independently. The old
+        // unguarded disableApplicationInfoCache() could throw AFTER
+        // sPackageManager/service replacement went live, leaving a
+        // hook-less poison proxy (see ClassInvocationStub).
+        try {
+            BRActivityThread.get()._set_sPackageManager(proxyInvocation);
+        } catch (Throwable t) {
+            diagLog("ipm inject sPackageManager set FAIL " + t);
+        }
+        try {
+            replaceSystemService("package");
+        } catch (Throwable t) {
+            diagLog("ipm inject replaceSystemService FAIL " + t);
+        }
+        try {
+            Object systemContext = BRActivityThread.get(BlackBoxCore.mainThread()).getSystemContext();
+            BRContextImpl.get(systemContext).getPackageManager();
+            PackageManager packageManager = BRContextImpl.get(systemContext).mPackageManager();
+            if (packageManager != null) {
+                try {
+                    BRPackageManager.get().disableApplicationInfoCache();
+                } catch (Throwable t) {
+                    diagLog("ipm inject disableApplicationInfoCache FAIL " + t);
+                }
+                try {
+                    Reflector.on("android.app.ApplicationPackageManager")
+                            .field("mPM")
+                            .set(packageManager, proxyInvocation);
+                } catch (Throwable t) {
+                    diagLog("ipm inject mPM set FAIL " + t);
+                }
             }
+        } catch (Throwable t) {
+            diagLog("ipm inject systemContext FAIL " + t);
         }
     }
 
@@ -704,7 +774,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             }
             if (isCustomTabsServiceIntent(intent) && isCustomTabsDisabledInClone()) {
                 diagLog("resolveService caller=" + BlackBoxCore.getAppPackageName()
-                        + " " + diagIntentSummary(intent) + " -> null (custom tabs disabled in clones)");
+                        + " " + diagIntentSummary(intent) + " -> null (customTabsKill)");
                 return null;
             }
             // Merge adaptation: base49 Samsung gate applied to services.
@@ -871,7 +941,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             if (intent != null && isCustomTabsServiceIntent(intent)
                     && isCustomTabsDisabledInClone()) {
                 diagLog("queryIntentServices caller=" + BlackBoxCore.getAppPackageName()
-                        + " " + diagIntentSummary(intent) + " -> [] (custom tabs disabled in clones)");
+                        + " " + diagIntentSummary(intent) + " -> [] (customTabsKill)");
                 if (BuildCompat.isN()) {
                     return ParceledListSliceCompat.create(new ArrayList<ResolveInfo>());
                 }
@@ -1155,11 +1225,14 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                             + " q=" + packageName
                             + " hash=" + diagKeyHash(packageInfo.signatures));
                 }
+                diagProbeAnswer(packageName, true, "getPackageInfo-virtual");
                 return packageInfo;
             }
-            if (AppSystemEnv.isOpenPackage(packageName)) {
+            if (AppSystemEnv.isOpenPackage(packageName)
+                    || isWebViewProviderPackage(packageName)) {
                 MethodParameterUtils.replaceUserIdIfNeeded(args, args.length - 1);
                 Object result = method.invoke(who, args);
+                diagProbeAnswer(packageName, result != null, "getPackageInfo-passthrough");
                 // DevxyzClone 1.1.1 (condition B): same self-identity fix
                 // for the passthrough path - never let the host's real
                 // signatures reach a virtual app asking about itself.
@@ -1398,10 +1471,14 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                 }
                 return packageInfo;
             }
-            if (AppSystemEnv.isOpenPackage(packageName)) {
+            if (AppSystemEnv.isOpenPackage(packageName)
+                    || isWebViewProviderPackage(packageName)) {
                 MethodParameterUtils.replaceUserIdIfNeeded(args, args.length - 1);
-                return method.invoke(who, args);
+                Object passthrough = method.invoke(who, args);
+                diagProbeAnswer(packageName, passthrough != null, "pm-passthrough");
+                return passthrough;
             }
+            diagProbeAnswer(packageName, false, "pm-hidden");
             return null;
         }
     }
@@ -1425,7 +1502,77 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                         + " " + p1 + " vs " + p2 + " -> NO_MATCH (samsung account hidden)");
                 return PackageManager.SIGNATURE_NO_MATCH;
             }
+            // DevxyzClone 1.3.2 (fix 8): if either side is virtual-
+            // installed, answer from the VIRTUAL signature sets (genuine
+            // certs via BPMS). Forwarding guest names to the real PM
+            // answers for host-installed copies - or UNKNOWN_PACKAGE for
+            // clone-only apps - so same-signer checks in login SDKs
+            // (sharedUserId / signature permission / app-to-app trust)
+            // always failed inside clones.
+            try {
+                int userId = BlackBoxCore.getUserId();
+                boolean v1 = p1 != null && BlackBoxCore.get().isInstalled(p1, userId);
+                boolean v2 = p2 != null && BlackBoxCore.get().isInstalled(p2, userId);
+                if (v1 || v2) {
+                    java.util.Set<String> s1 = signatureSet(p1, v1, userId);
+                    java.util.Set<String> s2 = signatureSet(p2, v2, userId);
+                    int answer;
+                    if (s1 == null || s2 == null) {
+                        answer = PackageManager.SIGNATURE_UNKNOWN_PACKAGE;
+                    } else if (!s1.isEmpty() && s1.equals(s2)) {
+                        answer = PackageManager.SIGNATURE_MATCH;
+                    } else {
+                        answer = PackageManager.SIGNATURE_NO_MATCH;
+                    }
+                    diagLog("checkSignatures caller=" + BlackBoxCore.getAppPackageName()
+                            + " " + p1 + " vs " + p2 + " -> " + answer + " (virtual)");
+                    return answer;
+                }
+            } catch (Throwable t) {
+                diagLog("checkSignatures virtual compare FAIL " + t + " -> forward");
+            }
             return method.invoke(who, args);
+        }
+    }
+
+    // 1.3.2 helper for CheckSignatures: genuine cert set for a package.
+    // Virtual side from BPMS; host-package side means the caller's own
+    // virtual identity (same substitution as GetPackageInfo); open
+    // packages from the host PM. Null = unknown package.
+    private static java.util.Set<String> signatureSet(String pkg, boolean virtual, int userId) {
+        try {
+            if (pkg == null) {
+                return null;
+            }
+            PackageInfo info = null;
+            int flags = 0x00000040 | 0x08000000; // GET_SIGNATURES | GET_SIGNING_CERTIFICATES
+            if (virtual) {
+                info = BlackBoxCore.getBPackageManager().getPackageInfo(pkg, flags, userId);
+            } else if (pkg.equals(BlackBoxCore.getHostPkg())) {
+                String cur = BlackBoxCore.getAppPackageName();
+                if (cur != null && !cur.equals(pkg)) {
+                    info = BlackBoxCore.getBPackageManager().getPackageInfo(cur, flags, userId);
+                }
+            } else if (AppSystemEnv.isOpenPackage(pkg) || isWebViewProviderPackage(pkg)) {
+                info = BlackBoxCore.getContext().getPackageManager().getPackageInfo(pkg, flags);
+            }
+            if (info == null) {
+                return null;
+            }
+            java.util.Set<String> out = new java.util.HashSet<>();
+            if (info.signingInfo != null && info.signingInfo.getApkContentsSigners() != null) {
+                for (android.content.pm.Signature sig : info.signingInfo.getApkContentsSigners()) {
+                    out.add(sig.toCharsString());
+                }
+            }
+            if (out.isEmpty() && info.signatures != null) {
+                for (android.content.pm.Signature sig : info.signatures) {
+                    out.add(sig.toCharsString());
+                }
+            }
+            return out;
+        } catch (Throwable ignored) {
+            return null;
         }
     }
 
@@ -1594,10 +1741,14 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             if (applicationInfo != null) {
                 return applicationInfo;
             }
-            if (AppSystemEnv.isOpenPackage(packageName)) {
+            if (AppSystemEnv.isOpenPackage(packageName)
+                    || isWebViewProviderPackage(packageName)) {
                 MethodParameterUtils.replaceUserIdIfNeeded(args, args.length - 1);
-                return method.invoke(who, args);
+                Object passthrough = method.invoke(who, args);
+                diagProbeAnswer(packageName, passthrough != null, "pm-passthrough");
+                return passthrough;
             }
+            diagProbeAnswer(packageName, false, "pm-hidden");
             return null;
         }
     }
@@ -1803,7 +1954,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             // the Accountkit UI may open. Same branch shape as Port A.
             if (isNetworkPermission(permission)) {
                 Slog.d(TAG, "SimpleAudioPermissionHook: Granting network permission: " + permission + " to " + packageName);
-                diagLog("checkPermission(PM) NET granted perm=" + permission + " pkg=" + packageName);
+                diagNetGrantOnce("checkPermission(PM)", permission, packageName);
                 return PackageManager.PERMISSION_GRANTED;
             }
 
@@ -1823,7 +1974,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             String permission = args != null && args.length > 0 && args[0] instanceof String
                     ? (String) args[0] : null;
             if (isNetworkPermission(permission)) {
-                diagLog("checkUidPermission(PM) NET granted perm=" + permission);
+                diagNetGrantOnce("checkUidPermission(PM)", permission, null);
                 return PackageManager.PERMISSION_GRANTED;
             }
             MethodParameterUtils.replaceAppUid(args);
@@ -1865,7 +2016,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             // ERR_CACHE_MISS / blocked network loads on Android 15/16.
             if (isNetworkPermission(permission)) {
                 Slog.d(TAG, "CheckSelfPermission: Granting network permission: " + permission + " to " + packageName);
-                diagLog("checkSelfPermission INTERNET granted perm=" + permission + " pkg=" + packageName);
+                diagNetGrantOnce("checkSelfPermission(PM)", permission, packageName);
                 return PackageManager.PERMISSION_GRANTED;
             }
 
