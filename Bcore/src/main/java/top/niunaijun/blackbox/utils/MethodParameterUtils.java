@@ -12,7 +12,7 @@ public class MethodParameterUtils {
         if (args == null) {
             return null;
         }
-        int index = ArrayUtils.indexOfFirst(args, tClass);
+        int index = BzArrayUtils.indexOfFirst(args, tClass);
         if (index != -1) {
             return (T) args[index];
         }
@@ -65,7 +65,7 @@ public class MethodParameterUtils {
     }
 
     public static void replaceLastUid(Object[] args) {
-        int index = ArrayUtils.indexOfLast(args, Integer.class);
+        int index = BzArrayUtils.indexOfLast(args, Integer.class);
         if (index != -1) {
             int uid = (int) args[index];
             if (uid == BlackBoxCore.getBUid()) {
@@ -110,7 +110,7 @@ public class MethodParameterUtils {
     }
 
     public static String replaceLastAppPkg(Object[] args) {
-        int index = ArrayUtils.indexOfLast(args, String.class);
+        int index = BzArrayUtils.indexOfLast(args, String.class);
         if (index != -1) {
             String pkg = (String) args[index];
             if (BlackBoxCore.get().isInstalled(pkg, BlackBoxCore.getUserId())) {
@@ -122,7 +122,7 @@ public class MethodParameterUtils {
     }
 
     public static String replaceSequenceAppPkg(Object[] args, int sequence) {
-        int index = ArrayUtils.indexOf(args, String.class, sequence);
+        int index = BzArrayUtils.indexOf(args, String.class, sequence);
         if (index != -1) {
             String pkg = (String) args[index];
             if (BlackBoxCore.get().isInstalled(pkg, BlackBoxCore.getUserId())) {
