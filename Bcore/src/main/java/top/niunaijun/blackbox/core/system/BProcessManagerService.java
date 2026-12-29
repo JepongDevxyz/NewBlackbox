@@ -28,6 +28,7 @@ import top.niunaijun.blackbox.core.system.user.BUserManagerService;
 import top.niunaijun.blackbox.entity.AppConfig;
 import top.niunaijun.blackbox.proxy.ProxyManifest;
 import top.niunaijun.blackbox.utils.BzFileUtils;
+import top.niunaijun.blackbox.utils.DiagLog;
 import top.niunaijun.blackbox.utils.Slog;
 import top.niunaijun.blackbox.utils.compat.ApplicationThreadCompat;
 import top.niunaijun.blackbox.utils.compat.BundleCompat;
@@ -84,7 +85,12 @@ public class BProcessManagerService implements ISystemService {
                 Slog.d(TAG, "init bUid = " + buid + ", bPid = " + bpid);
             }
             if (bpid == -1) {
-                throw new RuntimeException("No processes available");
+                // 1.3.1: was a silent "ayaw mag-open". Name the real cause.
+                DiagLog.log("process-pool EXHAUSTED pkg=" + packageName + " userId=" + userId
+                        + " freeCount=" + ProxyManifest.FREE_COUNT
+                        + " running=" + mPidsSelfLocked.size());
+                throw new RuntimeException("Puno na ang clone processes ("
+                        + ProxyManifest.FREE_COUNT + "). Isara muna ang ibang clones.");
             }
             app = new ProcessRecord(info, processName);
             app.uid = Process.myUid();
