@@ -11,10 +11,12 @@ import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.app.BActivityThread;
 import top.niunaijun.blackbox.fake.device.DeviceSpoofManager;
 import top.niunaijun.blackbox.fake.hook.ClassInvocationStub;
+import top.niunaijun.blackbox.utils.DiagLog;
 import top.niunaijun.blackbox.utils.compat.ContextCompat;
 
 
 public class SystemProviderStub extends ClassInvocationStub implements BContentProvider {
+    private static volatile boolean sAndroidIdLogged;
     private IInterface mBase;
     private String mAppPkg;
     private boolean mSettingsProvider;
@@ -88,7 +90,15 @@ public class SystemProviderStub extends ClassInvocationStub implements BContentP
                 } catch (Exception e) {
                     result = new Bundle();
                 }
-                result.putString("value", DeviceSpoofManager.getAndroidIdForCurrentUser());
+                String androidId = DeviceSpoofManager.getAndroidIdForCurrentUser();
+                if (!sAndroidIdLogged) {
+                    sAndroidIdLogged = true;
+                    // Masked proof that this clone gets its own per-user id.
+                    DiagLog.log("android-id served userId=" + BActivityThread.getUserId()
+                            + " id=" + (androidId != null && androidId.length() >= 4
+                                    ? androidId.substring(0, 4) + "…" : "?"));
+                }
+                result.putString("value", androidId);
                 return result;
             }
             return method.invoke(mBase, args);
