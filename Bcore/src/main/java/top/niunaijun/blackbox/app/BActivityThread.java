@@ -1468,6 +1468,55 @@ public class BActivityThread extends IBActivityThread.Stub {
         });
     }
 
+    // DevxyzClone 1.3.2: synthesized result delivery for for-result
+    // starts the virtual AM could not launch (resolve-null etc.).
+    // Builds an android.app.ResultInfo reflectively (no BR interface
+    // exists for it in-tree) and hands it to the app thread the same
+    // way real AMS does: IApplicationThread.scheduleSendResult, with
+    // ActivityThread.handleSendResult as fallback. Best-effort with a
+    // DiagLog line either way - never throws into the caller process.
+    @Override
+    public void deliverActivityResult(final IBinder token, final String resultWho,
+                                      final int requestCode, final int resultCode,
+                                      final Intent data) {
+        mH.post(() -> {
+            try {
+                Class<?> resultInfoClass = Class.forName("android.app.ResultInfo");
+                java.lang.reflect.Constructor<?> ctor = resultInfoClass.getDeclaredConstructor(
+                        String.class, int.class, int.class, Intent.class);
+                ctor.setAccessible(true);
+                Object resultInfo = ctor.newInstance(resultWho, requestCode, resultCode, data);
+                List<Object> results = Collections.singletonList(resultInfo);
+                Object mainThread = BlackBoxCore.mainThread();
+                Object appThread = BRActivityThread.get(mainThread).getApplicationThread();
+                boolean delivered = false;
+                if (appThread != null) {
+                    try {
+                        Method m = appThread.getClass().getMethod(
+                                "scheduleSendResult", IBinder.class, List.class);
+                        m.setAccessible(true);
+                        m.invoke(appThread, token, results);
+                        delivered = true;
+                    } catch (Throwable ignored) {
+                    }
+                }
+                if (!delivered) {
+                    Method m = mainThread.getClass().getDeclaredMethod(
+                            "handleSendResult", IBinder.class, List.class);
+                    m.setAccessible(true);
+                    m.invoke(mainThread, token, results);
+                    delivered = true;
+                }
+                DiagLog.log("deliverActivityResult OK pkg=" + getAppPackageName()
+                        + " requestCode=" + requestCode + " resultCode=" + resultCode);
+            } catch (Throwable t) {
+                DiagLog.log("deliverActivityResult FAIL pkg=" + getAppPackageName()
+                        + " requestCode=" + requestCode + " resultCode=" + resultCode
+                        + " err=" + t);
+            }
+        });
+    }
+
     @Override
     public void scheduleReceiver(ReceiverData data) throws RemoteException {
         if (!isInit()) {
