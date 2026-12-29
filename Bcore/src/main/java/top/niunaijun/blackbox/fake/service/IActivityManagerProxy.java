@@ -12,25 +12,30 @@ import android.content.pm.ProviderInfo;
 import android.content.pm.ResolveInfo;
 import android.os.IBinder;
 import android.os.IInterface;
+import android.text.TextUtils;
 import android.util.Log;
 
 import java.lang.ref.WeakReference;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Objects;
 
 import black.android.app.BRActivityManagerNative;
 import black.android.app.BRActivityManagerOreo;
+import black.android.app.BRIActivityManagerContentProviderHolder;
 import black.android.app.BRLoadedApkReceiverDispatcher;
 import black.android.app.BRLoadedApkReceiverDispatcherInnerReceiver;
 import black.android.app.BRLoadedApkServiceDispatcher;
 import black.android.app.BRLoadedApkServiceDispatcherInnerConnection;
+import black.android.content.BRContentProviderHolderOreo;
 import black.android.content.BRContentProviderNative;
 import black.android.content.pm.BRUserInfo;
 import black.android.util.BRSingleton;
 import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.app.BActivityThread;
 import top.niunaijun.blackbox.core.env.AppSystemEnv;
+import top.niunaijun.blackbox.core.env.SamsungHealthCompat;
 import top.niunaijun.blackbox.entity.AppConfig;
 import top.niunaijun.blackbox.entity.am.RunningAppProcessInfo;
 import top.niunaijun.blackbox.entity.am.RunningServiceInfo;
@@ -45,6 +50,8 @@ import top.niunaijun.blackbox.fake.hook.ProxyMethod;
 import top.niunaijun.blackbox.fake.hook.ScanClass;
 import top.niunaijun.blackbox.fake.service.base.PkgMethodProxy;
 import top.niunaijun.blackbox.fake.service.context.providers.ContentProviderStub;
+import top.niunaijun.blackbox.fake.service.context.providers.VirtualMediaProviderStub;
+import top.niunaijun.blackbox.media.BlackBoxMediaContract;
 import top.niunaijun.blackbox.proxy.ProxyManifest;
 import top.niunaijun.blackbox.proxy.record.ProxyBroadcastRecord;
 import top.niunaijun.blackbox.proxy.record.ProxyPendingRecord;
@@ -67,6 +74,10 @@ import static android.content.pm.PackageManager.PERMISSION_GRANTED;
 @ScanClass(ActivityManagerCommonProxy.class)
 public class IActivityManagerProxy extends ClassInvocationStub {
     public static final String TAG = "ActivityManagerStub";
+
+    private static final String PKG_SAMSUNG_HEALTH = "com.sec.android.app.shealth";
+    private static final String PKG_SAMSUNG_ACCOUNT = "com.osp.app.signin";
+    private static final String AUTH_SAMSUNG_ACCOUNT_MANAGER_PROVIDER = "com.samsung.android.samsungaccount.accountmanagerprovider";
 
     @Override
     protected Object getWho() {
@@ -160,6 +171,15 @@ public class IActivityManagerProxy extends ClassInvocationStub {
         return false;
     }
 
+    // DevxyzClone merge: Meta provider authorities gated below; also used
+    // to keep an allowed (native-route) Meta authority out of the base
+    // open-host provider passthrough, so it resolves virtually instead.
+    private static boolean isMetaProviderAuthority(String auth) {
+        return auth != null && (auth.startsWith("com.facebook.katana")
+                || auth.startsWith("com.facebook.orca")
+                || auth.startsWith("com.facebook.wakizashi"));
+    }
+
     @ProxyMethod("getContentProvider")
     public static class GetContentProvider extends MethodHook {
         @Override
@@ -214,6 +234,62 @@ public class IActivityManagerProxy extends ClassInvocationStub {
 
                 if (BuildCompat.isQ()) {
                     args[1] = BlackBoxCore.getHostPkg();
+                }
+
+                if ("media".equals(auth)) {
+                    args[authIndex] = ProxyManifest.getMediaProviderAuthority();
+                    content = method.invoke(who, args);
+                    if (content != null) {
+                        ProviderInfo providerInfo = BlackBoxCore.getPackageManager()
+                                .resolveContentProvider(ProxyManifest.getMediaProviderAuthority(), GET_META_DATA);
+                        if (providerInfo != null) {
+                            providerInfo = new ProviderInfo(providerInfo);
+                            providerInfo.authority = BlackBoxMediaContract.PUBLIC_AUTHORITY;
+                            Reflector.with(content).field("info").set(providerInfo);
+                        }
+
+                        IInterface provider = BuildCompat.isOreo()
+                                ? BRContentProviderHolderOreo.get(content).provider()
+                                : BRIActivityManagerContentProviderHolder.get(content).provider();
+                        if (provider != null) {
+                            IInterface wrapped = new VirtualMediaProviderStub().wrapper(provider, BlackBoxCore.getHostPkg());
+                            if (BuildCompat.isOreo()) {
+                                BRContentProviderHolderOreo.get(content)._set_provider(wrapped);
+                            } else {
+                                BRIActivityManagerContentProviderHolder.get(content)._set_provider(wrapped);
+                            }
+                        }
+                    }
+                    return content;
+                }
+
+                ProviderInfo openHostProviderInfo = BlackBoxCore.getPackageManager()
+                        .resolveContentProvider((String) auth, GET_META_DATA);
+                if (openHostProviderInfo != null
+                        && !isMetaProviderAuthority((String) auth)
+                        && AppSystemEnv.isOpenPackage(openHostProviderInfo.packageName)) {
+                    // Default Samsung Health behavior should not use the phone's Samsung Account
+                    // app/provider. Allow it only when the per-app fallback toggle is enabled.
+                    try {
+                        String callerPackage = BActivityThread.getAppPackageName();
+                        if (PKG_SAMSUNG_HEALTH.equals(callerPackage)
+                                && AUTH_SAMSUNG_ACCOUNT_MANAGER_PROVIDER.equals(auth)
+                                && PKG_SAMSUNG_ACCOUNT.equals(openHostProviderInfo.packageName)
+                                && !SamsungHealthCompat.isHostSamsungAccountFallbackEnabled(BActivityThread.getUserId(), callerPackage)) {
+                            Slog.w(TAG, "Blocked open host provider for Samsung Health (fallback disabled): "
+                                    + auth + " -> " + openHostProviderInfo.packageName);
+                            return null;
+                        }
+                    } catch (Throwable ignored) {
+                    }
+
+                    content = method.invoke(who, args);
+                    if (content != null) {
+                        ContentProviderDelegate.update(content, (String) auth);
+                    }
+                    Slog.d(TAG, "Passing through open host provider: " + auth
+                            + " -> " + openHostProviderInfo.packageName);
+                    return content;
                 }
 
                 if (auth.equals("settings")
@@ -284,6 +360,42 @@ public class IActivityManagerProxy extends ClassInvocationStub {
 
         protected int getUserIndex() {
             return getAuthIndex() + 1;
+        }
+    }
+
+    @ProxyMethod("isBackgroundRestricted")
+    public static class IsBackgroundRestricted extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            try {
+                if (args != null) {
+                    for (int i = 0; i < args.length; i++) {
+                        if (args[i] instanceof String) {
+                            String pkg = (String) args[i];
+                            String hostPkg = BlackBoxCore.getHostPkg();
+                            String vPkg = BActivityThread.getAppPackageName();
+                            if (!TextUtils.isEmpty(pkg)
+                                    && !TextUtils.isEmpty(hostPkg)
+                                    && Objects.equals(pkg, vPkg)
+                                    && !Objects.equals(pkg, hostPkg)) {
+                                args[i] = hostPkg;
+                            }
+                            break;
+                        }
+                    }
+                }
+                return method.invoke(who, args);
+            } catch (Throwable e) {
+                Throwable cause = e.getCause() != null ? e.getCause() : e;
+                if (cause instanceof IllegalArgumentException) {
+                    String msg = cause.getMessage();
+                    if (msg != null && msg.contains("cannot query restriction state")) {
+                        Slog.w(TAG, "UID/package mismatch in isBackgroundRestricted, returning false: " + msg);
+                        return false;
+                    }
+                }
+                throw e;
+            }
         }
     }
 
@@ -421,6 +533,8 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                 return method.invoke(who, args);
             }
 
+            
+
             // DevxyzClone 1.2.0 (ZiTanIOI e19bfe6): WebView renderer slots.
             // Chromium picks SandboxedProcessService indexes from 0 in every
             // process, so multiple guests collide on service 0 and the second
@@ -455,8 +569,31 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                 }
 
                 
-                if (proxyIntent != null && proxyIntent.getComponent() != null && 
-                    proxyIntent.getComponent().getPackageName().equals(BlackBoxCore.getHostPkg())){
+                if (proxyIntent != null && proxyIntent.getComponent() != null &&
+                    proxyIntent.getComponent().getPackageName().equals(BlackBoxCore.getHostPkg())) {
+                    // Our virtual services are represented by ordinary host
+                    // proxy services. Android rejects isolated-service instance
+                    // names for those stubs, but real provider services (such as
+                    // Android WebView's renderer) need the name so the system
+                    // can create a separate isolated process for each client.
+                    if (args.length > 6
+                            && ("bindIsolatedService".equals(method.getName())
+                            || "bindServiceInstance".equals(method.getName()))
+                            && args[6] instanceof String) {
+                        args[6] = null;
+                    }
+                    int userIdIndex = callingPackageIndex + 1;
+                    if (userIdIndex < args.length && args[userIdIndex] instanceof Integer) {
+                        int hostUserId = BlackBoxCore.getHostUserId();
+                        int requestedUserId = (Integer) args[userIdIndex];
+                        if (hostUserId != 0 && (requestedUserId == 0 || requestedUserId == -1)) {
+                            Slog.d(TAG, "Remapping proxy service bind user " + requestedUserId
+                                    + " to host profile user " + hostUserId);
+                            args[userIdIndex] = hostUserId;
+                        }
+                    } else {
+                        Slog.w(TAG, "Could not identify host user argument for " + method.getName());
+                    }
                     int flagsIndex = getFlagsIndex(args);
                     if (flagsIndex >= 0) {
                         int flags = MethodParameterUtils.toInt(args[flagsIndex]);
@@ -472,6 +609,11 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                 }
             }
             return method.invoke(who, args);
+        } catch (InvocationTargetException e) {
+            Throwable cause = e.getCause();
+            Throwable failure = cause != null ? cause : e;
+            Slog.e(TAG, "BindServiceCommon: Host ActivityManager bind failed", failure);
+            throw failure;
         } catch (Exception e) {
             Slog.e(TAG, "BindServiceCommon: Unexpected error", e);
             return method.invoke(who, args);
@@ -521,8 +663,6 @@ public class IActivityManagerProxy extends ClassInvocationStub {
     public static class BindIsolatedService extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            
-            args[6] = null;
             return BindServiceCommon(who,method,args,7);
         }
 
@@ -583,6 +723,14 @@ public class IActivityManagerProxy extends ClassInvocationStub {
             int type = (int) args[0];
             Intent[] intents = (Intent[]) args[getIntentsIndex(args)];
             MethodParameterUtils.replaceFirstAppPkg(args);
+
+            int hostUserId = BlackBoxCore.getHostUserId();
+            if (hostUserId != 0 && args.length > 0 && args[args.length - 1] instanceof Integer) {
+                int userId = (int) args[args.length - 1];
+                if (userId == 0 || userId == -1) {
+                    args[args.length - 1] = hostUserId;
+                }
+            }
 
             for (int i = 0; i < intents.length; i++) {
                 Intent intent = intents[i];
@@ -654,6 +802,17 @@ public class IActivityManagerProxy extends ClassInvocationStub {
     public static class BroadcastIntent extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            int hostUserId = BlackBoxCore.getHostUserId();
+            if (hostUserId != 0 && args != null && args.length > 0) {
+                int lastIndex = args.length - 1;
+                if (args[lastIndex] instanceof Integer) {
+                    int userId = (int) args[lastIndex];
+                    if (userId == 0) {
+                        args[lastIndex] = hostUserId;
+                    }
+                }
+            }
+
             int intentIndex = getIntentIndex(args);
             Intent intent = (Intent) args[intentIndex];
             String resolvedType = (String) args[intentIndex + 1];
@@ -740,6 +899,16 @@ public class IActivityManagerProxy extends ClassInvocationStub {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             MethodParameterUtils.replaceFirstAppPkg(args);
+
+            int hostUserId = BlackBoxCore.getHostUserId();
+            int userIdIndex = getUserIdIndex();
+            if (hostUserId != 0 && userIdIndex >= 0 && userIdIndex < args.length && args[userIdIndex] instanceof Integer) {
+                int userId = (int) args[userIdIndex];
+                if (userId == 0 || userId == -1) {
+                    args[userIdIndex] = hostUserId;
+                }
+            }
+
             int receiverIndex = getReceiverIndex();
             if (args[receiverIndex] != null) {
                 IIntentReceiver intentReceiver = (IIntentReceiver) args[receiverIndex];
@@ -782,6 +951,10 @@ public class IActivityManagerProxy extends ClassInvocationStub {
             }
             return 5;
         }
+
+        public int getUserIdIndex() {
+            return getPermissionIndex() + 1;
+        }
     }
 
     
@@ -807,6 +980,15 @@ public class IActivityManagerProxy extends ClassInvocationStub {
             
             if (args[permissionIndex] != null) {
                 args[permissionIndex] = null;
+            }
+
+            int hostUserId = BlackBoxCore.getHostUserId();
+            int userIdIndex = permissionIndex + 1;
+            if (hostUserId != 0 && userIdIndex < args.length && args[userIdIndex] instanceof Integer) {
+                int userId = (int) args[userIdIndex];
+                if (userId == 0 || userId == -1) {
+                    args[userIdIndex] = hostUserId;
+                }
             }
             return method.invoke(who, args);
         }
@@ -837,6 +1019,17 @@ public class IActivityManagerProxy extends ClassInvocationStub {
         }
     }
 
+    @ProxyMethod("updateServiceGroup")
+    public static class UpdateServiceGroup extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) {
+            // Virtual service bindings are tracked by BlackBox, not the host AMS.
+            // Forwarding host-side group updates can fail with
+            // "Could not find connection for BinderProxy" on Android 16.
+            return null;
+        }
+    }
+
     @ProxyMethod("getHistoricalProcessExitReasons")
     public static class getHistoricalProcessExitReasons extends MethodHook {
         @Override
@@ -858,15 +1051,14 @@ public class IActivityManagerProxy extends ClassInvocationStub {
     public static class checkPermission extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            // DevxyzClone 1.2.0 (ZiTanIOI ed61551): value-matched uid mapping
-            // instead of replaceLastUid (trailing int is not always the uid).
-            MethodParameterUtils.replaceAppUid(args);
+            MethodParameterUtils.replaceLastUid(args);
             String permission = (String) args[0];
             if (permission.equals(Manifest.permission.ACCOUNT_MANAGER)
                     || permission.equals(Manifest.permission.SEND_SMS)) {
                 return PackageManager.PERMISSION_GRANTED;
             }
-
+            
+            
             // DevxyzClone 1.1.7 (STUDY-RESEARCH-GAPS Lead A / PR #48 port):
             // the network branch the merged PR #48 removed from this hook -
             // without it an AMS-level checkPermission(INTERNET, ...) from a
@@ -882,12 +1074,14 @@ public class IActivityManagerProxy extends ClassInvocationStub {
             
             if (isAudioPermission(permission)) {
                 Slog.d(TAG, "ActivityManager checkPermission: Granting audio permission: " + permission);
+                DiagLog.log("checkPermission AUDIO granted perm=" + permission);
                 return PackageManager.PERMISSION_GRANTED;
             }
 
             
             if (isStorageOrMediaPermission(permission)) {
                 Slog.d(TAG, "ActivityManager checkPermission: Granting storage/media permission: " + permission);
+                DiagLog.log("checkPermission STORAGE granted perm=" + permission);
                 return PackageManager.PERMISSION_GRANTED;
             }
             
@@ -903,8 +1097,10 @@ public class IActivityManagerProxy extends ClassInvocationStub {
     // a network permission string rather than assuming an AIDL argument
     // position; non-network calls are forwarded with their args
     // forwarded after value-matched uid mapping (1.2.0, ZiTanIOI ed61551):
-    // replaceAppUid only rewrites args equal to the virtual uid, so the
-    // trailing deviceId/userId int is never corrupted.
+    // only args equal to the virtual uid are rewritten, so the trailing
+    // deviceId/userId int is never corrupted. (Merge note: base49
+    // MethodParameterUtils has no replaceAppUid and this merge edits only
+    // this file, so the value-matched mapping is inlined below.)
     @ProxyMethod("checkPermissionForDevice")
     public static class checkPermissionForDevice extends MethodHook {
         @Override
@@ -918,7 +1114,7 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                     }
                 }
             }
-            MethodParameterUtils.replaceAppUid(args);
+            replaceAppUidValueMatched(args);
             return method.invoke(who, args);
         }
     }
@@ -934,6 +1130,20 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                 || permission.equals(Manifest.permission.CHANGE_NETWORK_STATE)
                 || permission.equals(Manifest.permission.CHANGE_WIFI_STATE)
                 || permission.equals(Manifest.permission.CHANGE_WIFI_MULTICAST_STATE);
+    }
+
+    // DevxyzClone merge: local copy of ours121 MethodParameterUtils
+    // .replaceAppUid (absent in base49; see checkPermissionForDevice note).
+    private static void replaceAppUidValueMatched(Object[] args) {
+        if (args == null) {
+            return;
+        }
+        int uid = BActivityThread.getBUid();
+        for (int i = 0; i < args.length; i++) {
+            if (args[i] instanceof Integer && (Integer) args[i] == uid) {
+                args[i] = BlackBoxCore.getHostUid();
+            }
+        }
     }
 
     private static boolean isAudioPermission(String permission) {
