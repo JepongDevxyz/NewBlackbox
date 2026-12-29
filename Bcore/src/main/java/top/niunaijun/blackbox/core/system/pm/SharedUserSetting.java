@@ -11,7 +11,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import top.niunaijun.blackbox.core.env.BEnvironment;
-import top.niunaijun.blackbox.utils.FileUtils;
+import top.niunaijun.blackbox.utils.BzFileUtils;
 import top.niunaijun.blackbox.utils.Slog;
 
 
@@ -40,7 +40,7 @@ public final class SharedUserSetting implements Parcelable {
                 + name + "/" + userId + "}";
     }
 
-    public static void saveSharedUsers() {
+    public static boolean saveSharedUsers() {
         Parcel parcel = Parcel.obtain();
         FileOutputStream fileOutputStream = null;
         AtomicFile atomicFile = new AtomicFile(BEnvironment.getSharedUserConf());
@@ -48,11 +48,19 @@ public final class SharedUserSetting implements Parcelable {
             parcel.writeMap(sSharedUsers);
 
             fileOutputStream = atomicFile.startWrite();
-            FileUtils.writeParcelToOutput(parcel, fileOutputStream);
+            BzFileUtils.writeParcelToOutput(parcel, fileOutputStream);
             atomicFile.finishWrite(fileOutputStream);
+            return true;
         } catch (Exception e) {
             e.printStackTrace();
-            atomicFile.failWrite(fileOutputStream);
+            if (fileOutputStream != null) {
+                try {
+                    atomicFile.failWrite(fileOutputStream);
+                } catch (RuntimeException failError) {
+                    e.addSuppressed(failError);
+                }
+            }
+            return false;
         } finally {
             parcel.recycle();
         }
@@ -61,7 +69,7 @@ public final class SharedUserSetting implements Parcelable {
     public static void loadSharedUsers() {
         Parcel parcel = Parcel.obtain();
         try {
-            byte[] sharedUsersBytes = FileUtils.toByteArray(BEnvironment.getSharedUserConf());
+            byte[] sharedUsersBytes = BzFileUtils.toByteArray(BEnvironment.getSharedUserConf());
             if (sharedUsersBytes == null || sharedUsersBytes.length == 0) {
                 
                 return;

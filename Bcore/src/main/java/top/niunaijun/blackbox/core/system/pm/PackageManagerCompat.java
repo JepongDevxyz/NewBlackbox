@@ -1,7 +1,9 @@
 package top.niunaijun.blackbox.core.system.pm;
 
 import android.annotation.SuppressLint;
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.pm.ComponentInfo;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.ConfigurationInfo;
@@ -17,6 +19,7 @@ import android.content.res.AssetManager;
 import android.content.res.Resources;
 import android.os.Build;
 
+import java.lang.reflect.Method;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -29,8 +32,8 @@ import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.core.env.AppSystemEnv;
 import top.niunaijun.blackbox.core.env.BEnvironment;
 import top.niunaijun.blackbox.entity.pm.InstallOption;
-import top.niunaijun.blackbox.utils.ArrayUtils;
-import top.niunaijun.blackbox.utils.FileUtils;
+import top.niunaijun.blackbox.utils.BzArrayUtils;
+import top.niunaijun.blackbox.utils.BzFileUtils;
 import top.niunaijun.blackbox.utils.compat.BuildCompat;
 
 
@@ -105,7 +108,7 @@ public class PackageManagerCompat {
                     final BPackage.Activity a = p.activities.get(i);
                     res[num++] = generateActivityInfo(a, flags, state, userId, sharedAppInfo);
                 }
-                pi.activities = ArrayUtils.trimToSize(res, num);
+                pi.activities = BzArrayUtils.trimToSize(res, num);
             }
         }
         if ((flags & PackageManager.GET_RECEIVERS) != 0) {
@@ -118,7 +121,7 @@ public class PackageManagerCompat {
                     final BPackage.Activity a = p.receivers.get(i);
                     res[num++] = generateActivityInfo(a, flags, state, userId, sharedAppInfo);
                 }
-                pi.receivers = ArrayUtils.trimToSize(res, num);
+                pi.receivers = BzArrayUtils.trimToSize(res, num);
             }
         }
         if ((flags & PackageManager.GET_SERVICES) != 0) {
@@ -140,7 +143,7 @@ public class PackageManagerCompat {
                         res[num++] = serviceInfo;
                     }
                 }
-                pi.services = ArrayUtils.trimToSize(res, num);
+                pi.services = BzArrayUtils.trimToSize(res, num);
             }
         }
         if ((flags & PackageManager.GET_PROVIDERS) != 0) {
@@ -156,7 +159,7 @@ public class PackageManagerCompat {
                         res[num++] = providerInfo;
                     }
                 }
-                pi.providers = ArrayUtils.trimToSize(res, num);
+                pi.providers = BzArrayUtils.trimToSize(res, num);
             }
         }
         if ((flags & PackageManager.GET_INSTRUMENTATION) != 0) {
@@ -238,6 +241,20 @@ public class PackageManagerCompat {
         ai.processName = BPackageManagerService.fixProcessName(ai.packageName, ai.processName);
         ai.applicationInfo = sharedApplicationInfo != null
                 ? sharedApplicationInfo : generateApplicationInfo(a.owner, flags, state, userId);
+        applyComponentEnabledOverride(ai, a.getComponentName(), userId);
+
+        // Activity-alias support: some apps (e.g., Instagram) use <activity-alias android:name=".InternalLauncher"
+        // with android:targetActivity pointing at the real Activity class.
+        // If we return the alias name as the class to instantiate, ActivityThread will crash with CNFE.
+        if (ai.targetActivity != null && !ai.targetActivity.isEmpty()) {
+            String target = ai.targetActivity;
+            if (target.startsWith(".")) {
+                target = ai.packageName + target;
+            } else if (target.indexOf('.') < 0) {
+                target = ai.packageName + "." + target;
+            }
+            ai.name = target;
+        }
         return ai;
     }
 
@@ -256,6 +273,7 @@ public class PackageManagerCompat {
         si.processName = BPackageManagerService.fixProcessName(si.packageName, si.processName);
         si.applicationInfo = sharedApplicationInfo != null
                 ? sharedApplicationInfo : generateApplicationInfo(s.owner, flags, state, userId);
+        applyComponentEnabledOverride(si, s.getComponentName(), userId);
         return si;
     }
 
@@ -279,6 +297,7 @@ public class PackageManagerCompat {
         }
         pi.applicationInfo = sharedApplicationInfo != null
                 ? sharedApplicationInfo : generateApplicationInfo(p.owner, flags, state, userId);
+        applyComponentEnabledOverride(pi, p.getComponentName(), userId);
         return pi;
     }
 
@@ -320,6 +339,9 @@ public class PackageManagerCompat {
                     .getPackageArchiveInfo(sourceDir, 0).applicationInfo;
         }
         ApplicationInfo ai = new ApplicationInfo(p.applicationInfo);
+        int appEnabledState = BPackageManagerService.get()
+                .getApplicationEnabledStateOverride(p.packageName, userId);
+        ai.enabled = applyEnabledState(ai.enabled, appEnabledState);
         if ((flags & PackageManager.GET_META_DATA) != 0) {
             ai.metaData = p.mAppMetaData;
         }
@@ -330,16 +352,8 @@ public class PackageManagerCompat {
         ai.processName = BPackageManagerService.fixProcessName(p.packageName, ai.packageName);
         ai.publicSourceDir = sourceDir;
         ai.sourceDir = sourceDir;
-
-
-
-
-        String[] splitSourceDirs = BEnvironment.getInstalledSplitPaths(ai.packageName);
-        if (splitSourceDirs.length > 0) {
-            ai.splitSourceDirs = splitSourceDirs;
-            ai.splitPublicSourceDirs = splitSourceDirs;
-        }
         ai.uid = p.mExtras.appId;
+        hydrateSplitApkPathsFromHost(ai);
 
 
         if (BuildCompat.isL()) {
@@ -367,6 +381,109 @@ public class PackageManagerCompat {
         return ai;
     }
 
+    private static void applyComponentEnabledOverride(ComponentInfo info,
+                                                      ComponentName componentName,
+                                                      int userId) {
+        if (info == null || componentName == null) {
+            return;
+        }
+        int componentEnabledState = BPackageManagerService.get()
+                .getComponentEnabledStateOverride(componentName, userId);
+        info.enabled = applyEnabledState(info.enabled, componentEnabledState);
+    }
+
+    private static boolean applyEnabledState(boolean manifestEnabled, int enabledState) {
+        if (enabledState == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+            return true;
+        }
+        if (enabledState == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT) {
+            return manifestEnabled;
+        }
+        return false;
+    }
+
+    public static boolean isComponentEnabledForQuery(ComponentInfo info,
+                                                     ComponentName componentName,
+                                                     int flags, int userId) {
+        if (info == null || componentName == null) {
+            return false;
+        }
+        boolean applicationEnabled = info.applicationInfo == null || info.applicationInfo.enabled;
+        boolean componentEnabled = info.enabled;
+        if (applicationEnabled && componentEnabled) {
+            return true;
+        }
+        if ((flags & PackageManager.MATCH_DISABLED_COMPONENTS) != 0) {
+            return true;
+        }
+        if ((flags & PackageManager.MATCH_DISABLED_UNTIL_USED_COMPONENTS) == 0) {
+            return false;
+        }
+
+        int applicationState = BPackageManagerService.get()
+                .getApplicationEnabledStateOverride(info.packageName, userId);
+        int componentState = BPackageManagerService.get()
+                .getComponentEnabledStateOverride(componentName, userId);
+        boolean applicationMatches = applicationEnabled
+                || applicationState == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED;
+        boolean componentMatches = componentEnabled
+                || componentState == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED;
+        return applicationMatches && componentMatches;
+    }
+
+    private static void hydrateSplitApkPathsFromHost(ApplicationInfo ai) {
+        if (ai == null) {
+            return;
+        }
+        if (ai.splitSourceDirs != null && ai.splitSourceDirs.length > 0) {
+            return;
+        }
+
+        try {
+            ApplicationInfo hostAi = resolveHostInstalledApplicationInfo(ai.packageName);
+            if (hostAi == null || hostAi.splitSourceDirs == null || hostAi.splitSourceDirs.length == 0) {
+                return;
+            }
+
+            ai.splitSourceDirs = hostAi.splitSourceDirs;
+            ai.splitPublicSourceDirs = hostAi.splitPublicSourceDirs != null
+                    ? hostAi.splitPublicSourceDirs
+                    : hostAi.splitSourceDirs;
+            ai.splitNames = hostAi.splitNames;
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static ApplicationInfo resolveHostInstalledApplicationInfo(String packageName) {
+        if (packageName == null) {
+            return null;
+        }
+
+        PackageManager pm = BlackBoxCore.getPackageManager();
+        if (pm == null) {
+            return null;
+        }
+
+        int hostUserId = BlackBoxCore.getHostUserId();
+        if (hostUserId >= 0) {
+            try {
+                Method asUser = pm.getClass().getMethod("getApplicationInfoAsUser", String.class, int.class, int.class);
+                asUser.setAccessible(true);
+                Object info = asUser.invoke(pm, packageName, 0, hostUserId);
+                if (info instanceof ApplicationInfo) {
+                    return (ApplicationInfo) info;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+
+        try {
+            return pm.getApplicationInfo(packageName, 0);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     private static boolean checkUseInstalledOrHidden(int flags, BPackageUserState state,
                                                      ApplicationInfo appInfo) {
         if (AppSystemEnv.isBlackPackage(appInfo.packageName))
@@ -375,7 +492,8 @@ public class PackageManagerCompat {
         if (!state.installed || state.hidden) {
             return false;
         }
-        return true;
+        return !BPackageManagerService.get()
+                .isPackageBlockedByUninstallTransaction(appInfo.packageName);
     }
 
     private static void fixJar(ApplicationInfo info) {
@@ -383,7 +501,7 @@ public class PackageManagerCompat {
         String APACHE_LEGACY_JAR_Q = "/system/framework/org.apache.http.legacy.jar";
         Set<String> sharedLibraryFileList = new HashSet<>();
         if (BuildCompat.isQ()) {
-            if (!FileUtils.isExist(APACHE_LEGACY_JAR_Q)) {
+            if (!BzFileUtils.isExist(APACHE_LEGACY_JAR_Q)) {
                 sharedLibraryFileList.add(APACHE_LEGACY_JAR);
             } else {
                 sharedLibraryFileList.add(APACHE_LEGACY_JAR_Q);
