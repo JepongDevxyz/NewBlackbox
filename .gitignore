@@ -1,24 +1,49 @@
+# Repository-safe ignore rules.
+# Keep only source, Gradle wrapper/build metadata, and required local library deps.
+
+# IDE / local machine state
+.idea/
+.vscode/
 *.iml
-*.idea
-.gradle
-.kotlin/*
-/.kotlin
-/logs/
-/local.properties
-/inspiration
-/.idea/*
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
 .DS_Store
-*.logcat
-.vscode
-/build
-/captures
-.externalNativeBuild
-.cxx
 local.properties
-/app/release/
+
+# Gradle / Android generated output
+.gradle/
+build/
+**/build/
+**/bin/
+**/out/
+**/.cxx/
+**/.externalNativeBuild/
+captures/
+
+# Generated binaries and logs
+*.apk
+*.aab
+*.ap_
+*.dex
+*.log
+*.logcat
+logs/
+.debug_artifacts/
+
+# Local workspace / scratch content
+.tmp_*/
+.venv-pdf/
+.github/
+Github/
+docs/
+tools/
+assets/
+inspiration/
+
+# Markdown notes and local instructions
+*.md
+!README.md
+
+# Local test artifacts /
+BlacksBlackBox.png
+
+# Historical one-off excludes
+app/release/
