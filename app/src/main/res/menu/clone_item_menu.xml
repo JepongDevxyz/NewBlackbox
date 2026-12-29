@@ -10,6 +10,9 @@
         android:id="@+id/clone_reset_name"
         android:title="@string/clone_reset_name" />
     <item
+        android:id="@+id/clone_shortcut"
+        android:title="@string/app_shortcut" />
+    <item
         android:id="@+id/clone_clear"
         android:title="@string/app_clear" />
     <item
