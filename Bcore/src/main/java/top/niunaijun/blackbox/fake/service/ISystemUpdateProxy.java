@@ -2,7 +2,7 @@ package top.niunaijun.blackbox.fake.service;
 
 
 import black.android.os.BRServiceManager;
-import black.android.view.BRIAutoFillManagerStub;
+import black.android.os.BRISystemUpdateManagerStub;
 import top.niunaijun.blackbox.fake.hook.BinderInvocationStub;
 
 
@@ -13,7 +13,7 @@ public class ISystemUpdateProxy extends BinderInvocationStub {
 
     @Override
     protected Object getWho() {
-        return BRIAutoFillManagerStub.get().asInterface(BRServiceManager.get().getService("system_update"));
+        return BRISystemUpdateManagerStub.get().asInterface(BRServiceManager.get().getService("system_update"));
     }
 
     @Override
