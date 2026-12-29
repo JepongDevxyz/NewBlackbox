@@ -317,6 +317,15 @@ class ClonesActivity : BaseActivity() {
         lifecycleScope.launch {
             val ok = withContext(Dispatchers.IO) {
                 try {
+                    // 1.3.2 (fix 9): GMS presence per clone launch.
+                    DiagLog.log(
+                        "cloneLaunch pkg=${record.packageName} userId=${record.userId}" +
+                            " gmsInstalled=" + try {
+                                BlackBoxCore.get().isInstallGms(record.userId)
+                            } catch (e: Exception) {
+                                "err"
+                            }
+                    )
                     BlackBoxCore.get().launchApk(record.packageName, record.userId)
                 } catch (e: Exception) {
                     false
@@ -383,6 +392,10 @@ class ClonesActivity : BaseActivity() {
                     )
                     true
                 }
+                R.id.clone_login_test -> {
+                    showLoginTest(record)
+                    true
+                }
                 R.id.clone_rename -> {
                     showRenameDialog(record)
                     true
@@ -414,6 +427,74 @@ class ClonesActivity : BaseActivity() {
             }
         }
         popup.show()
+    }
+
+    // DevxyzClone 1.3.2 (fix 10): host-side login self-test. Screenshot-
+    // able dialog; honest that host checks cannot prove in-clone login.
+    private fun showLoginTest(record: CloneRecord) {
+        lifecycleScope.launch {
+            val report = withContext(Dispatchers.IO) {
+                val core = BlackBoxCore.get()
+                val gms = try {
+                    core.isInstalled("com.google.android.gms", record.userId)
+                } catch (e: Exception) {
+                    false
+                }
+                val webViewPkg = try {
+                    if (android.os.Build.VERSION.SDK_INT >= 26) {
+                        android.webkit.WebView.getCurrentWebViewPackage()?.packageName
+                    } else {
+                        null
+                    }
+                } catch (e: Exception) {
+                    null
+                }
+                val internet = checkSelfPermission(android.Manifest.permission.INTERNET) ==
+                    android.content.pm.PackageManager.PERMISSION_GRANTED
+                val cloneCount = try {
+                    registry.loadRecords().size
+                } catch (e: Exception) {
+                    -1
+                }
+                val running = try {
+                    val am = getSystemService(android.app.ActivityManager::class.java)
+                    am?.runningAppProcesses?.count {
+                        it.processName.startsWith(packageName + ":p")
+                    } ?: -1
+                } catch (e: Exception) {
+                    -1
+                }
+                val text = buildString {
+                    append("Clone: ").append(displayName(record)).append("\n")
+                    append("Package: ").append(record.packageName).append("\n")
+                    append("Google services (GMS) sa clone: ")
+                        .append(if (gms) "MERON" else "WALA").append("\n")
+                    append("WebView provider: ").append(webViewPkg ?: "hindi mabasa").append("\n")
+                    append("INTERNET permission ng DevxyzClone: ")
+                        .append(if (internet) "GRANTED" else "DENIED").append("\n")
+                    append("Bilang ng clones: ").append(cloneCount).append("\n")
+                    append("Clone processes tumatakbo: ").append(running)
+                        .append(" / 100").append("\n\n")
+                    append(
+                        "Paalala: host-side check lang ito. Hindi nito napapatunayan " +
+                            "na gagana ang login sa loob ng clone - ang totoong test " +
+                            "ay mag-login sa clone mismo. I-screenshot ito at ipadala " +
+                            "kasama ng Diagnostic Log kung ayaw pa rin mag-login."
+                    )
+                }
+                DiagLog.log(
+                    "loginTest pkg=${record.packageName} userId=${record.userId}" +
+                        " gms=$gms webview=$webViewPkg internet=$internet" +
+                        " clones=$cloneCount running=$running"
+                )
+                text
+            }
+            MaterialDialog(this@ClonesActivity).show {
+                title(text = "Login Test - ${displayName(record)}")
+                message(text = report)
+                positiveButton(res = R.string.done)
+            }
+        }
     }
 
     private fun showRenameDialog(record: CloneRecord) {

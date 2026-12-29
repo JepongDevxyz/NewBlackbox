@@ -33,6 +33,7 @@ class OAuthWebActivity : BaseActivity() {
     private var redirectBase: String? = null
     private var userId: Int = 0
     private var forResult: Boolean = false
+    private var callerPackage: String? = null
     private var delivered: Boolean = false
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -42,15 +43,34 @@ class OAuthWebActivity : BaseActivity() {
         startUrl = intent.getStringExtra(EXTRA_URL) ?: ""
         userId = intent.getIntExtra(EXTRA_USER_ID, 0)
         forResult = intent.getBooleanExtra(EXTRA_FOR_RESULT, false)
+        callerPackage = intent.getStringExtra(EXTRA_CALLER_PACKAGE)
         redirectBase = computeRedirectBase(startUrl)
+        // 1.3.2: scheme+host only - the start URL query carries client
+        // ids/state and must never land in the log whole.
+        val startUri = try { Uri.parse(startUrl) } catch (t: Throwable) { null }
         DiagLog.log(
             "OAuthWeb start userId=" + userId + " forResult=" + forResult +
-                " url=" + startUrl + " redirectBase=" + redirectBase
+                " caller=" + callerPackage +
+                " data=" + startUri?.scheme + "://" + startUri?.host +
+                " redirectBase=" + redirectBase
         )
 
         val wv = WebView(this)
         webView = wv
         wv.settings.javaScriptEnabled = true
+        // 1.3.2: drop the "; wv" WebView marker from the UA - several
+        // auth hosts (Google above all) refuse embedded-WebView agents
+        // outright; the plain Chrome UA is what a Custom Tab presents.
+        try {
+            val ua = wv.settings.userAgentString
+            if (ua != null && ua.contains("; wv)")) {
+                wv.settings.userAgentString = ua.replace("; wv)", ")")
+            }
+            android.webkit.CookieManager.getInstance()
+                .setAcceptThirdPartyCookies(wv, true)
+        } catch (t: Throwable) {
+            DiagLog.log("OAuthWeb ua/cookie setup failed: $t")
+        }
         wv.settings.domStorageEnabled = true
         wv.settings.javaScriptCanOpenWindowsAutomatically = true
         wv.webViewClient = object : WebViewClient() {
@@ -87,24 +107,38 @@ class OAuthWebActivity : BaseActivity() {
             val ru = Uri.parse(r)
             val scheme = ru.scheme ?: return null
             val host = ru.host
-            if (host != null) "$scheme://$host" else "$scheme:"
+            // 1.3.2: scheme+host+PATH. Host-only matched every page on
+            // the auth host (e.g. any facebook.com navigation), so the
+            // flow "completed" with a wrong URL before login finished.
+            val path = ru.path ?: ""
+            if (host != null) "$scheme://$host$path" else "$scheme:"
         } catch (t: Throwable) {
             null
         }
     }
 
     private fun isCompletion(url: String): Boolean {
-        val base = redirectBase
-        if (base != null && url.startsWith(base)) {
-            return true
-        }
         val scheme = try {
-            Uri.parse(url).scheme
+            Uri.parse(url).scheme?.lowercase()
         } catch (t: Throwable) {
             null
+        } ?: return false
+        if (scheme == "about" || scheme == "data" || scheme == "javascript"
+            || scheme == "blob"
+        ) {
+            return false
         }
-        return scheme != null && scheme != "http" && scheme != "https" &&
-            scheme != "about" && scheme != "data" && scheme != "javascript"
+        if (scheme == "http" || scheme == "https") {
+            // Web navigation completes ONLY on the exact redirect_uri
+            // (scheme+host+path) the SDK asked for - never on a bare
+            // auth-host page.
+            val base = redirectBase ?: return false
+            val noQuery = url.substringBefore('?').substringBefore('#')
+            return noQuery == base || noQuery == "$base/"
+        }
+        // Any custom scheme (fb<appid>://, com.googleusercontent...:/,
+        // tiktok/vk/moonton schemes, intent://) is the SDK redirect.
+        return true
     }
 
     private fun deliver(url: String) {
@@ -127,17 +161,29 @@ class OAuthWebActivity : BaseActivity() {
         }
         DiagLog.log(
             "OAuthWeb deliver userId=" + userId + " forResult=" + forResult +
+                " caller=" + callerPackage +
                 " scheme=" + redir?.scheme + " host=" + redir?.host +
                 " path=" + redir?.path
         )
-        DiagLog.log("OAuthWeb completion forResult=$forResult url=$url")
+        // 1.3.2: no full-URL completion line - the redirect query/
+        // fragment carries the access token / auth code.
+        val redirectUri = unwrapIntentUri(url)
         if (forResult) {
-            val data = Intent().apply { this.data = Uri.parse(url) }
+            val data = Intent().apply { this.data = redirectUri }
             setResult(RESULT_OK, data)
             finish()
         } else {
             try {
-                val back = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                // 1.3.2 return seam: BROWSABLE category + explicit caller
+                // package, so virtual resolution lands on the exact clone
+                // app that started the login instead of whichever virtual
+                // activity claims the scheme first (or none).
+                val back = Intent(Intent.ACTION_VIEW, redirectUri)
+                back.addCategory(Intent.CATEGORY_BROWSABLE)
+                val caller = callerPackage
+                if (!caller.isNullOrEmpty()) {
+                    back.setPackage(caller)
+                }
                 BlackBoxCore.getBActivityManager().startActivity(back, userId)
             } catch (t: Throwable) {
                 DiagLog.log("OAuthWeb deliver-into-clone failed: $t")
@@ -159,9 +205,26 @@ class OAuthWebActivity : BaseActivity() {
         super.onBackPressed()
     }
 
+    // intent://host/path#Intent;scheme=fb123;...;end wraps the real
+    // redirect scheme; guests cannot resolve the wrapper, so unwrap to
+    // the inner data URI before delivering.
+    private fun unwrapIntentUri(url: String): Uri {
+        return try {
+            if (url.startsWith("intent:", ignoreCase = true)) {
+                val parsed = Intent.parseUri(url, Intent.URI_INTENT_SCHEME)
+                parsed.data ?: Uri.parse(url)
+            } else {
+                Uri.parse(url)
+            }
+        } catch (t: Throwable) {
+            Uri.parse(url)
+        }
+    }
+
     companion object {
         const val EXTRA_URL = "oauth_url"
         const val EXTRA_USER_ID = "oauth_user_id"
         const val EXTRA_FOR_RESULT = "oauth_for_result"
+        const val EXTRA_CALLER_PACKAGE = "oauth_caller_package"
     }
 }
