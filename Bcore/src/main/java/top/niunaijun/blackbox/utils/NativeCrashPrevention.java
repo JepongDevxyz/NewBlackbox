@@ -16,7 +16,6 @@ import java.util.HashMap;
 import java.util.Map;
 
 import top.niunaijun.blackbox.BlackBoxCore;
-import top.niunaijun.blackbox.fake.service.ClassLoaderProxy;
 
 
 public class NativeCrashPrevention {
@@ -277,10 +276,8 @@ public class NativeCrashPrevention {
     private static void clearClassCaches() {
         try {
             
-            if (ClassLoaderProxy.class != null) {
-                ClassLoaderProxy.clearClassCache();
-            }
-            
+            // ClassLoaderProxy was a dead shell (never installed); removed 1.3.1.
+
             if (DexFileRecovery.class != null) {
                 DexFileRecovery.clearCache();
             }
