@@ -43,8 +43,15 @@ public final class IntentSanitizer {
             try {
                 value = bundle.get(key);
             } catch (Throwable e) {
-                Slog.w(TAG, "Removing unreadable extra before IPC: " + key + ", error=" + e.getClass().getSimpleName());
-                bundle.remove(key);
+                // 1.3.2: NEVER delete an extra that fails to unparcel in
+                // THIS process. The guest classloader may read it fine;
+                // deleting it silently strips login payloads (auth codes,
+                // parcelable SDK state) crossing the virtual AMS. Keep the
+                // raw entry untouched so it forwards as-is. Key name only
+                // in the log - values may carry tokens.
+                Slog.w(TAG, "Keeping unreadable extra before IPC: " + key + ", error=" + e.getClass().getSimpleName());
+                DiagLog.log("intentSanitizer KEEP unreadable extra key=" + key
+                        + " phase=sanitize err=" + e.getClass().getSimpleName());
                 continue;
             }
 
@@ -111,8 +118,10 @@ public final class IntentSanitizer {
             try {
                 value = bundle.get(key);
             } catch (Throwable e) {
-                Slog.w(TAG, "Removing unreadable extra after IPC: " + key + ", error=" + e.getClass().getSimpleName());
-                bundle.remove(key);
+                // 1.3.2: same keep-don't-delete rule on the restore side.
+                Slog.w(TAG, "Keeping unreadable extra after IPC: " + key + ", error=" + e.getClass().getSimpleName());
+                DiagLog.log("intentSanitizer KEEP unreadable extra key=" + key
+                        + " phase=restore err=" + e.getClass().getSimpleName());
                 continue;
             }
 
