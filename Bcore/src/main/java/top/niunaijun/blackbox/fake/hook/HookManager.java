@@ -17,19 +17,11 @@ import top.niunaijun.blackbox.fake.service.IActivityTaskManagerProxy;
 import top.niunaijun.blackbox.fake.service.IAlarmManagerProxy;
 import top.niunaijun.blackbox.fake.service.IAppOpsManagerProxy;
 import top.niunaijun.blackbox.fake.service.IAppWidgetManagerProxy;
-import top.niunaijun.blackbox.fake.service.IAttributionSourceProxy;
 import top.niunaijun.blackbox.fake.service.IAutofillManagerProxy;
 import top.niunaijun.blackbox.fake.service.IInputMethodManagerProxy;
 import top.niunaijun.blackbox.fake.service.ICredentialManagerProxy;
 import top.niunaijun.blackbox.fake.service.ISensitiveContentProtectionManagerProxy;
-import top.niunaijun.blackbox.fake.service.ISettingsSystemProxy;
 import top.niunaijun.blackbox.fake.service.IConnectivityManagerProxy;
-import top.niunaijun.blackbox.fake.service.ISystemSensorManagerProxy;
-import top.niunaijun.blackbox.fake.service.IContentProviderProxy;
-import top.niunaijun.blackbox.fake.service.IXiaomiAttributionSourceProxy;
-import top.niunaijun.blackbox.fake.service.IXiaomiSettingsProxy;
-import top.niunaijun.blackbox.fake.service.IXiaomiMiuiServicesProxy;
-import top.niunaijun.blackbox.fake.service.IDnsResolverProxy;
 import top.niunaijun.blackbox.fake.service.IContextHubServiceProxy;
 import top.niunaijun.blackbox.fake.service.IDeviceIdentifiersPolicyProxy;
 import top.niunaijun.blackbox.fake.service.IDevicePolicyManagerProxy;
@@ -45,25 +37,10 @@ import top.niunaijun.blackbox.fake.service.IMediaSessionManagerProxy;
 import top.niunaijun.blackbox.fake.service.IAudioServiceProxy;
 import top.niunaijun.blackbox.fake.service.ISensorPrivacyManagerProxy;
 import top.niunaijun.blackbox.fake.service.ContentResolverProxy;
-import top.niunaijun.blackbox.fake.service.IWebViewUpdateServiceProxy;
 import top.niunaijun.blackbox.fake.service.IMiuiSecurityManagerProxy;
-import top.niunaijun.blackbox.fake.service.SystemLibraryProxy;
-import top.niunaijun.blackbox.fake.service.ReLinkerProxy;
-import top.niunaijun.blackbox.fake.service.WebViewProxy;
-import top.niunaijun.blackbox.fake.service.WebViewFactoryProxy;
-import top.niunaijun.blackbox.fake.service.MediaRecorderProxy;
 import top.niunaijun.blackbox.fake.service.NetworkPermissionCompat;
-import top.niunaijun.blackbox.fake.service.AudioRecordProxy;
-import top.niunaijun.blackbox.fake.service.MediaRecorderClassProxy;
-import top.niunaijun.blackbox.fake.service.SQLiteDatabaseProxy;
-import top.niunaijun.blackbox.fake.service.ClassLoaderProxy;
-import top.niunaijun.blackbox.fake.service.FileSystemProxy;
 import top.niunaijun.blackbox.fake.service.GmsProxy;
-import top.niunaijun.blackbox.fake.service.LevelDbProxy;
-import top.niunaijun.blackbox.fake.service.DeviceIdProxy;
 import top.niunaijun.blackbox.fake.service.GoogleAccountManagerProxy;
-import top.niunaijun.blackbox.fake.service.AuthenticationProxy;
-import top.niunaijun.blackbox.fake.service.AndroidIdProxy;
 import top.niunaijun.blackbox.fake.service.AudioPermissionProxy;
 
 import top.niunaijun.blackbox.fake.service.INetworkManagementServiceProxy;
@@ -74,8 +51,6 @@ import top.niunaijun.blackbox.fake.service.IPersistentDataBlockServiceProxy;
 import top.niunaijun.blackbox.fake.service.IPhoneSubInfoProxy;
 import top.niunaijun.blackbox.fake.service.IPhoneSubInfoServiceProxy;
 import top.niunaijun.blackbox.fake.service.IPowerManagerProxy;
-import top.niunaijun.blackbox.fake.service.ApkAssetsProxy;
-import top.niunaijun.blackbox.fake.service.ResourcesManagerProxy;
 import top.niunaijun.blackbox.fake.service.IRoleManagerProxy;
 import top.niunaijun.blackbox.fake.service.IShortcutManagerProxy;
 import top.niunaijun.blackbox.fake.service.IStorageManagerProxy;
@@ -94,10 +69,9 @@ import top.niunaijun.blackbox.fake.service.IWindowManagerProxy;
 import top.niunaijun.blackbox.fake.service.context.ContentServiceStub;
 import top.niunaijun.blackbox.fake.service.context.RestrictionsManagerStub;
 import top.niunaijun.blackbox.fake.service.libcore.OsStub;
+import top.niunaijun.blackbox.utils.DiagLog;
 import top.niunaijun.blackbox.utils.Slog;
 import top.niunaijun.blackbox.utils.compat.BuildCompat;
-import top.niunaijun.blackbox.fake.service.ISettingsProviderProxy;
-import top.niunaijun.blackbox.fake.service.FeatureFlagUtilsProxy;
 import top.niunaijun.blackbox.fake.service.WorkManagerProxy;
 
 
@@ -134,27 +108,10 @@ public class HookManager {
             addInjector(new IAudioServiceProxy());
             addInjector(new ISensorPrivacyManagerProxy());
             addInjector(new ContentResolverProxy());
-            addInjector(new IWebViewUpdateServiceProxy());
-            addInjector(new SystemLibraryProxy());
-            addInjector(new ReLinkerProxy());
-            addInjector(new WebViewProxy());
-            addInjector(new WebViewFactoryProxy());
             addInjector(new WorkManagerProxy());
-            addInjector(new MediaRecorderProxy());
-            addInjector(new AudioRecordProxy());
             addInjector(new IMiuiSecurityManagerProxy());
-            addInjector(new ISettingsProviderProxy());
-            addInjector(new FeatureFlagUtilsProxy());
-            addInjector(new MediaRecorderClassProxy());
-            addInjector(new SQLiteDatabaseProxy());
-            addInjector(new ClassLoaderProxy());
-            addInjector(new FileSystemProxy());
             addInjector(new GmsProxy());
-            addInjector(new LevelDbProxy());
-            addInjector(new DeviceIdProxy());
             addInjector(new GoogleAccountManagerProxy());
-            addInjector(new AuthenticationProxy());
-            addInjector(new AndroidIdProxy());
             addInjector(new AudioPermissionProxy());
             addInjector(new ILocationManagerProxy());
             addInjector(new IStorageManagerProxy());
@@ -167,20 +124,12 @@ public class HookManager {
             addInjector(new IAccountManagerProxy());
             addInjector(new NetworkPermissionCompat());
             addInjector(new IConnectivityManagerProxy());
-            addInjector(new IDnsResolverProxy());
-                    addInjector(new IAttributionSourceProxy());
-        addInjector(new IContentProviderProxy());
-        addInjector(new ISettingsSystemProxy());
-        addInjector(new ISystemSensorManagerProxy());
 
             if (android.os.Build.VERSION.SDK_INT >= 34) {
                 addInjector(new ICredentialManagerProxy());
             }
         
         
-        addInjector(new IXiaomiAttributionSourceProxy());
-        addInjector(new IXiaomiSettingsProxy());
-        addInjector(new IXiaomiMiuiServicesProxy());
             addInjector(new IPhoneSubInfoServiceProxy());
             addInjector(new ISubServiceProxy());
             addInjector(new IPhoneSubInfoProxy());
@@ -194,8 +143,6 @@ public class HookManager {
             
             addInjector(new IWifiManagerProxy());
             addInjector(new IWifiScannerProxy());
-            addInjector(new ApkAssetsProxy());
-            addInjector(new ResourcesManagerProxy());
             
             if (BuildCompat.isS()) {
                 addInjector(new IActivityClientProxy(null));
@@ -239,9 +186,6 @@ public class HookManager {
                 addInjector(new IGraphicsStatsProxy());
             }
             
-            if (BuildCompat.isL()) {
-                addInjector(new IJobServiceProxy());
-            }
         }
         injectAll();
     }
@@ -269,19 +213,29 @@ public class HookManager {
     }
 
     void injectAll() {
+        int ok = 0;
+        int fail = 0;
         for (IInjectHook value : mInjectors.values()) {
             try {
                 Slog.d(TAG, "hook: " + value);
                 value.injectHook();
-            } catch (Exception e) {
+            } catch (Throwable e) {
+                // Error (not just Exception) must not kill guest init (1.3.1).
                 Slog.d(TAG, "hook error: " + value);
-                
-                handleHookError(value, e);
+                DiagLog.log("hook-install FAIL " + value.getClass().getSimpleName() + " threw " + e);
+                handleHookError(value, e instanceof Exception ? (Exception) e : new Exception(e));
+            }
+            if (value instanceof ClassInvocationStub
+                    && ((ClassInvocationStub) value).isInstalled()) {
+                ok++;
+            } else if (value instanceof ClassInvocationStub) {
+                fail++;
             }
         }
+        DiagLog.log("hook-install summary ok=" + ok + " fail=" + fail
+                + " registered=" + mInjectors.size());
     }
 
-    
     private void handleHookError(IInjectHook hook, Exception e) {
         String hookName = hook.getClass().getSimpleName();
         
@@ -313,14 +267,15 @@ public class HookManager {
         String[] criticalHooks = {
             "IActivityManagerProxy",
             "IPackageManagerProxy", 
-            "WebViewProxy",
-            "IContentProviderProxy"
+            "HCallbackProxy"
         };
         
         for (String hookName : criticalHooks) {
             boolean found = false;
-            for (Class<?> hookClass : mInjectors.keySet()) {
-                if (hookClass.getSimpleName().equals(hookName)) {
+            for (java.util.Map.Entry<Class<?>, IInjectHook> e : mInjectors.entrySet()) {
+                if (e.getKey().getSimpleName().equals(hookName)
+                        && e.getValue() instanceof ClassInvocationStub
+                        && ((ClassInvocationStub) e.getValue()).isInstalled()) {
                     found = true;
                     break;
                 }

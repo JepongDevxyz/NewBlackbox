@@ -9,6 +9,9 @@ import java.lang.reflect.Proxy;
 import java.util.HashMap;
 import java.util.Map;
 
+import java.lang.reflect.InvocationTargetException;
+
+import top.niunaijun.blackbox.utils.DiagLog;
 import top.niunaijun.blackbox.utils.MethodParameterUtils;
 
 
@@ -19,6 +22,13 @@ public abstract class ClassInvocationStub implements InvocationHandler, IInjectH
     private Object mBase;
     private Object mProxyInvocation;
     private boolean onlyProxy;
+    private boolean mInstalled;
+
+    /** True only after injectHook() bound a real target. A registered proxy
+     *  that never installs must be visible, never silently inert (1.3.1). */
+    public boolean isInstalled() {
+        return mInstalled;
+    }
 
     protected abstract Object getWho();
 
@@ -42,9 +52,20 @@ public abstract class ClassInvocationStub implements InvocationHandler, IInjectH
 
     @Override
     public void injectHook() {
-        mBase = getWho();
-        
+        String name = getClass().getSimpleName();
+        try {
+            mBase = getWho();
+        } catch (Throwable t) {
+            mInstalled = false;
+            DiagLog.log("hook-install FAIL " + name + " getWho threw " + t);
+            return;
+        }
         if (mBase == null) {
+            // 1.3.1: this used to return silently, leaving 27 registered
+            // proxies inert with no trace. Log loudly; HookManager summary
+            // counts it as not installed.
+            mInstalled = false;
+            DiagLog.log("hook-install FAIL " + name + " getWho=null (no target)");
             return;
         }
         mProxyInvocation = Proxy.newProxyInstance(mBase.getClass().getClassLoader(), MethodParameterUtils.getAllInterface(mBase.getClass()), this);
@@ -65,6 +86,8 @@ public abstract class ClassInvocationStub implements InvocationHandler, IInjectH
                 }
             }
         }
+        mInstalled = true;
+        DiagLog.log("hook-install OK " + name + " hooks=" + mMethodHookMap.size());
     }
 
     protected void initAnnotation(Class<?> clazz) {
@@ -102,32 +125,41 @@ public abstract class ClassInvocationStub implements InvocationHandler, IInjectH
 
     @Override
     public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
-
-
-
-
-
-
-
-
-
-
-
         MethodHook methodHook = mMethodHookMap.get(method.getName());
         if (methodHook == null || !methodHook.isEnable()) {
-            try {
-                return method.invoke(mBase, args);
-            } catch (Throwable e) {
-                throw e.getCause();
+            return invokeBase(method, args);
+        }
+        try {
+            Object result = methodHook.beforeHook(mBase, method, args);
+            if (result != null) {
+                return result;
             }
+            result = methodHook.hook(mBase, method, args);
+            return methodHook.afterHook(result);
+        } catch (InvocationTargetException e) {
+            // Unwrap so guests catching by exception type (SecurityException,
+            // RemoteException, ...) see the real exception, not the wrapper.
+            throw unwrap(e);
+        } catch (Throwable t) {
+            // A broken hook must not crash the guest: log the real cause and
+            // fall back to the unhooked base call (1.3.1).
+            DiagLog.log("hook-invoke FAIL " + getClass().getSimpleName() + "." + method.getName()
+                    + " " + t + " -> base fallback");
+            return invokeBase(method, args);
         }
+    }
 
-        Object result = methodHook.beforeHook(mBase, method, args);
-        if (result != null) {
-            return result;
+    private Object invokeBase(Method method, Object[] args) throws Throwable {
+        try {
+            return method.invoke(mBase, args);
+        } catch (InvocationTargetException e) {
+            throw unwrap(e);
         }
-        result = methodHook.hook(mBase, method, args);
-        result = methodHook.afterHook(result);
-        return result;
+    }
+
+    private static Throwable unwrap(InvocationTargetException e) {
+        Throwable cause = e.getCause();
+        // getCause() can be null; throwing it NPE'd and masked the real error.
+        return cause != null ? cause : e;
     }
 }
