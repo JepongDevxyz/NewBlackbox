@@ -20,7 +20,7 @@ jobs:
           SDKMANAGER=$(ls $ANDROID_HOME/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
           echo "Using $SDKMANAGER"
           yes | $SDKMANAGER --licenses > /dev/null || true
-          $SDKMANAGER "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;29.0.13846066"
+          $SDKMANAGER "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358"
       - name: Build debug APK
         run: |
           chmod +x gradlew
