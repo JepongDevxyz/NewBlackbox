@@ -13,6 +13,7 @@ import top.niunaijun.blackboxa.app.AppManager
 import top.niunaijun.blackboxa.bean.AppInfo
 import top.niunaijun.blackboxa.bean.InstalledAppBean
 import top.niunaijun.blackboxa.util.MemoryManager
+import top.niunaijun.blackboxa.util.SecureEnv
 import top.niunaijun.blackboxa.util.getString
 
 
@@ -148,7 +149,9 @@ class AppsRepository {
                                     it.icon, 
                                     it.packageName,
                                     it.sourceDir,
-                                    blackBoxCore.isInstalled(it.packageName, userID)
+                                    blackBoxCore.isInstalled(it.packageName, userID),
+                                    SecureEnv.isProtected(
+                                        BlackBoxCore.getPackageManager(), it.packageName)
                             )
                         }
                 appsLiveData.postValue(newInstalledList)
