@@ -49,4 +49,56 @@ public class ITelephonyRegistryProxy extends BinderInvocationStub {
             return method.invoke(who, args);
         }
     }
+
+    @ProxyMethod("listenWithEventList")
+    public static class ListenWithEventList extends MethodHook {
+
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            MethodParameterUtils.replaceAllAppPkg(args);
+            try {
+                return method.invoke(who, args);
+            } catch (Throwable t) {
+                Throwable cause = t.getCause() != null ? t.getCause() : t;
+                if (cause instanceof SecurityException || cause instanceof IllegalArgumentException) {
+                    String msg = cause.getMessage();
+                    if (msg == null
+                            || msg.contains("listen")
+                            || msg.contains("does not belong to")
+                            || msg.contains("callingPackage")
+                            || msg.contains("Calling uid")
+                            || msg.contains("Uid ")) {
+                        return null;
+                    }
+                }
+                throw cause;
+            }
+        }
+    }
+
+    @ProxyMethod("listenWithEventListForSubscriber")
+    public static class ListenWithEventListForSubscriber extends MethodHook {
+
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            MethodParameterUtils.replaceAllAppPkg(args);
+            try {
+                return method.invoke(who, args);
+            } catch (Throwable t) {
+                Throwable cause = t.getCause() != null ? t.getCause() : t;
+                if (cause instanceof SecurityException || cause instanceof IllegalArgumentException) {
+                    String msg = cause.getMessage();
+                    if (msg == null
+                            || msg.contains("listen")
+                            || msg.contains("does not belong to")
+                            || msg.contains("callingPackage")
+                            || msg.contains("Calling uid")
+                            || msg.contains("Uid ")) {
+                        return null;
+                    }
+                }
+                throw cause;
+            }
+        }
+    }
 }

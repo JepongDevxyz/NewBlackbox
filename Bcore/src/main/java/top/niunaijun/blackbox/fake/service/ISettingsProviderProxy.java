@@ -8,6 +8,8 @@ import java.lang.reflect.Method;
 
 import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.app.BActivityThread;
+import top.niunaijun.blackbox.fake.frameworks.BLocationManager;
+import top.niunaijun.blackbox.fake.device.DeviceSpoofManager;
 import top.niunaijun.blackbox.fake.hook.ClassInvocationStub;
 import top.niunaijun.blackbox.fake.hook.MethodHook;
 import top.niunaijun.blackbox.fake.hook.ProxyMethod;
@@ -40,6 +42,17 @@ public class ISettingsProviderProxy extends ClassInvocationStub {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             try {
+                String spoofedAndroidId = getSpoofedAndroidId(args);
+                if (spoofedAndroidId != null) {
+                    return spoofedAndroidId;
+                }
+
+                if (args != null && args.length > 0 && args[0] instanceof String) {
+                    String key = (String) args[0];
+                    if ("location_providers_allowed".equalsIgnoreCase(key)) {
+                        return BLocationManager.isFakeLocationEnable() ? "gps,network" : "";
+                    }
+                }
                 
                 if (args != null && args.length > 0) {
                     String key = (String) args[0];
@@ -67,6 +80,17 @@ public class ISettingsProviderProxy extends ClassInvocationStub {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             try {
+                String spoofedAndroidId = getSpoofedAndroidId(args);
+                if (spoofedAndroidId != null) {
+                    return spoofedAndroidId;
+                }
+
+                if (args != null && args.length > 0 && args[0] instanceof String) {
+                    String key = (String) args[0];
+                    if ("location_providers_allowed".equalsIgnoreCase(key)) {
+                        return BLocationManager.isFakeLocationEnable() ? "gps,network" : "";
+                    }
+                }
                 
                 if (args != null && args.length > 0) {
                     String key = (String) args[0];
@@ -94,6 +118,13 @@ public class ISettingsProviderProxy extends ClassInvocationStub {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             try {
+                if (args != null && args.length > 0 && args[0] instanceof String) {
+                    String key = (String) args[0];
+                    if ("location_mode".equalsIgnoreCase(key)) {
+                        // Tie enabled-state to fake-location setting (privacy-first).
+                        return BLocationManager.isFakeLocationEnable() ? 3 : 0;
+                    }
+                }
                 return method.invoke(who, args);
             } catch (Exception e) {
                 String errorMsg = e.getMessage();
@@ -111,6 +142,12 @@ public class ISettingsProviderProxy extends ClassInvocationStub {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             try {
+                if (args != null && args.length > 0 && args[0] instanceof String) {
+                    String key = (String) args[0];
+                    if ("location_mode".equalsIgnoreCase(key)) {
+                        return BLocationManager.isFakeLocationEnable() ? 3 : 0;
+                    }
+                }
                 return method.invoke(who, args);
             } catch (Exception e) {
                 String errorMsg = e.getMessage();
@@ -189,5 +226,21 @@ public class ISettingsProviderProxy extends ClassInvocationStub {
                 throw e;
             }
         }
+    }
+
+    private static String getSpoofedAndroidId(Object[] args) {
+        if (args == null) {
+            return null;
+        }
+        for (Object arg : args) {
+            if (!(arg instanceof String)) {
+                continue;
+            }
+            String key = (String) arg;
+            if (Settings.Secure.ANDROID_ID.equals(key) || "android_id".equalsIgnoreCase(key)) {
+                return DeviceSpoofManager.getAndroidIdForCurrentUser();
+            }
+        }
+        return null;
     }
 }
