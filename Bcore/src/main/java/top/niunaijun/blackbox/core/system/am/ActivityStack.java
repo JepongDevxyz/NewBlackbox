@@ -5,6 +5,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.Resources;
 import android.content.res.TypedArray;
@@ -19,6 +20,7 @@ import android.os.RemoteException;
 import android.util.Log;
 
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -39,6 +41,7 @@ import top.niunaijun.blackbox.proxy.ProxyManifest;
 import top.niunaijun.blackbox.proxy.record.ProxyActivityRecord;
 import top.niunaijun.blackbox.utils.ComponentUtils;
 import top.niunaijun.blackbox.utils.DiagLog;
+import top.niunaijun.blackbox.utils.IntentSanitizer;
 import top.niunaijun.blackbox.utils.Slog;
 import top.niunaijun.blackbox.utils.compat.ActivityManagerCompat;
 
@@ -61,7 +64,9 @@ public class ActivityStack {
                 case LAUNCH_TIME_OUT:
                     ActivityRecord record = (ActivityRecord) msg.obj;
                     if (record != null) {
-                        mLaunchingActivities.remove(record);
+                        synchronized (mLaunchingActivities) {
+                            mLaunchingActivities.remove(record);
+                        }
                     }
                     break;
                 default:
@@ -88,10 +93,14 @@ public class ActivityStack {
         if (intents.length != resolvedTypes.length) {
             throw new IllegalArgumentException("intents are length different than resolvedTypes");
         }
+        int result = 0;
         for (int i = 0; i < intents.length; i++) {
-            startActivityLocked(userId, intents[i], resolvedTypes[i], resultTo, null, -1, 0, options);
+            result = startActivityLocked(userId, intents[i], resolvedTypes[i], resultTo, null, -1, 0, options);
+            if (result < 0) {
+                return result;
+            }
         }
-        return 0;
+        return result;
     }
 
     public int startActivityLocked(int userId, Intent intent, String resolvedType, IBinder resultTo, String resultWho, int requestCode, int flags, Bundle options) {
@@ -100,26 +109,42 @@ public class ActivityStack {
         }
 
         ResolveInfo resolveInfo = BPackageManagerService.get().resolveActivity(intent, GET_ACTIVITIES, resolvedType, userId);
+        if (resolveInfo == null) {
+            ResolveInfo disabledUntilUsed = BPackageManagerService.get().resolveActivity(
+                    intent, GET_ACTIVITIES | PackageManager.MATCH_DISABLED_UNTIL_USED_COMPONENTS,
+                    resolvedType, userId);
+            if (disabledUntilUsed != null && disabledUntilUsed.activityInfo != null) {
+                String packageName = disabledUntilUsed.activityInfo.packageName;
+                if (BPackageManagerService.get().getApplicationEnabledSetting(packageName, userId)
+                        == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED) {
+                    BPackageManagerService.get().setApplicationEnabledSetting(
+                            packageName, PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                            PackageManager.DONT_KILL_APP, userId);
+                    resolveInfo = BPackageManagerService.get().resolveActivity(
+                            intent, GET_ACTIVITIES, resolvedType, userId);
+                }
+            }
+        }
         if (resolveInfo == null || resolveInfo.activityInfo == null) {
-            // DevxyzClone 1.1.6 (STUDY-WEB-ROUTE §2.1/§3.2): make the
-            // drop loud. This was the only exit in this method with no
-            // DiagLog line at all, and it is caller-invisible by
-            // construction: BActivityManagerService.startActivity is a
-            // void AIDL method, so a caller like
-            // OAuthWebActivity.deliver() can never see this return 0 -
-            // the auth page just closes and nothing happens (the 1.1.0
-            // symptom). NO behavior change: the drop still aborts the
-            // start. Log the data URI's scheme only, never the full
-            // data string - OAuth redirect URIs carry access tokens in
-            // the fragment. (No caller package is in scope at this
-            // point; resultWho is the closest caller identity the
-            // method has.)
+            // DevxyzClone 1.1.6 (STUDY-WEB-ROUTE): make the drop loud.
+            // This exit had no DiagLog line, and most callers never see
+            // the return value (BActivityManagerService.startActivity is
+            // void; only startActivityWithResult/startActivityAms surface
+            // it), so e.g. an OAuth deliver() just closes and nothing
+            // happens. NO behavior change: the drop still aborts the
+            // start, and base49's -1 is kept (1.2.1 returned 0; here -1
+            // is the launch-failure signal startActivityWithResult and
+            // startActivitiesLocked rely on). Log the data URI's scheme
+            // only, never the full data string - OAuth redirect URIs
+            // carry access tokens in the fragment. (No caller package is
+            // in scope at this point; resultWho is the closest caller
+            // identity the method has.)
             DiagLog.log("startActivityLocked DROP resolve-null userId=" + userId
                     + " act=" + intent.getAction()
                     + " cmp=" + intent.getComponent()
                     + " scheme=" + (intent.getData() != null ? intent.getData().getScheme() : null)
                     + " resultWho=" + resultWho);
-            return 0;
+            return -1;
         }
         Log.d(TAG, "startActivityLocked : " + resolveInfo.activityInfo);
         ActivityInfo activityInfo = resolveInfo.activityInfo;
@@ -258,31 +283,36 @@ public class ActivityStack {
             for (ActivityRecord activity : taskRecord.activities) {
                 activity.finished = true;
             }
-            finishAllActivity(userId);
         }
-        
 
-        if (newIntentRecord != null) {
-            if (requestCode < 0) {
-                logRouteLocked("newIntent", sourceRecord, activityInfo, resultTo, requestCode);
-                deliverNewIntentLocked(newIntentRecord, intent);
-                return 0;
+        boolean deliveredNewIntent = false;
+        if (newIntentRecord != null && requestCode < 0) {
+            logRouteLocked("newIntent", sourceRecord, activityInfo, resultTo, requestCode);
+            deliveredNewIntent = deliverNewIntentLocked(newIntentRecord, intent);
+            if (!deliveredNewIntent) {
+                // Base49: a failed delivery (dead process) falls through
+                // to a fresh launch below instead of dropping the start.
+                newIntentRecord.finished = true;
             }
+        } else if (newIntentRecord != null) {
             // DevxyzClone 1.1.4 (STUDY-FB-RETURN-ROUND2, D2): a for-result
             // start is never satisfied by onNewIntent delivery to a stale
             // record — deliverNewIntentLocked reads neither resultTo /
-            // resultWho nor requestCode, so the caller's result registration
-            // would be silently discarded (AOSP likewise refuses to reuse
-            // a task for a for-result start). Finish the stale record (the
-            // same mechanism finishAllActivity uses) and fall through to
-            // the tail, so the new attempt launches fresh with a live
-            // registration.
+            // resultWho nor requestCode, so the caller's result
+            // registration would be silently discarded (AOSP likewise
+            // refuses to reuse a task for a for-result start). Finish the
+            // stale record and fall through to the tail, so the new
+            // attempt launches fresh with a live registration. (1.2.1
+            // finished it with a direct unguarded finishActivity call;
+            // here the finishAllActivity(userId) below does it, with
+            // base49's null guards — same mechanism, no double finish.)
             newIntentRecord.finished = true;
-            try {
-                newIntentRecord.processRecord.bActivityThread.finishActivity(newIntentRecord.token);
-            } catch (RemoteException ignored) {
-            }
-        } else if (ignore) {
+        }
+        finishAllActivity(userId);
+
+        if (deliveredNewIntent) {
+            return 0;
+        } else if (newIntentRecord == null && ignore) {
             logRouteLocked("ignore", sourceRecord, activityInfo, resultTo, requestCode);
             return 0;
         }
@@ -297,15 +327,16 @@ public class ActivityStack {
         }
         // DevxyzClone 1.1.4 (STUDY-FB-RETURN-ROUND2, D4): when the caller
         // IS known, resultTo is already the caller's own token and is
-        // never rewritten to the source task's top activity — a result
-        // registered to the wrong activity is ignored there for its
-        // foreign requestCode, and the real caller waits forever.
+        // never rewritten to the source task's top activity (base49 did
+        // rewrite it) — a result registered to the wrong activity is
+        // ignored there for its foreign requestCode, and the real caller
+        // waits forever.
         logRouteLocked("sourceTask", sourceRecord, activityInfo, resultTo, requestCode);
         return startActivityInSourceTask(intent,
                 resolvedType, resultTo, resultWho, requestCode, flags, options, userId, topActivityRecord, activityInfo, launchModeFlags, sourceRecord);
     }
 
-    // DevxyzClone 1.1.3 (STUDY-FB-NATIVE-RETURN §3): one DiagLog line per
+    // DevxyzClone 1.1.3 (STUDY-FB-NATIVE-RETURN): one DiagLog line per
     // routed start, recording which branch of startActivityLocked took
     // the launch. route=newTask/newIntent on a requestCode >= 0 start
     // means the for-result registration was dropped container-side;
@@ -323,11 +354,17 @@ public class ActivityStack {
                 + " caller=" + caller);
     }
 
-    private void deliverNewIntentLocked(ActivityRecord activityRecord, Intent intent) {
+    private boolean deliverNewIntentLocked(ActivityRecord activityRecord, Intent intent) {
+        if (activityRecord == null || activityRecord.processRecord == null
+                || activityRecord.processRecord.bActivityThread == null) {
+            return false;
+        }
         try {
             activityRecord.processRecord.bActivityThread.handleNewIntent(activityRecord.token, intent);
+            return true;
         } catch (RemoteException e) {
-            e.printStackTrace();
+            Log.w(TAG, "Failed to deliver new intent to " + activityRecord.component, e);
+            return false;
         }
     }
 
@@ -345,12 +382,12 @@ public class ActivityStack {
             activityInfo, IBinder resultTo, String resultWho, int requestCode, int flags,
             Bundle options, ActivityRecord sourceRecord, int launchMode) {
         ActivityRecord record = newActivityRecord(intent, activityInfo, resultTo, userId);
-        // DevxyzClone 1.1.5 (STUDY-KATANA-SIDE §5 #1): stamp the caller
-        // onto the record NOW, while startActivityLocked's resolution of
-        // it (from the launch's resultTo) is certain. getCallingPackage /
+        // DevxyzClone 1.1.5 (STUDY-KATANA-SIDE): stamp the caller onto the
+        // record NOW, while startActivityLocked's resolution of it (from
+        // the launch's resultTo) is certain. getCallingPackage /
         // getCallingActivity answer from the stamp first, so a later
         // pruning of the caller's record can no longer collapse the
-        // answer to the host package.
+        // answer.
         if (sourceRecord != null && sourceRecord.info != null) {
             record.callerPackage = sourceRecord.info.packageName;
             record.callerComponent = sourceRecord.component;
@@ -383,6 +420,9 @@ public class ActivityStack {
             // carry a result request, so the caller's onActivityResult was
             // never invoked and the result was silently discarded (ML
             // Facebook native login: auth page shown, result lost).
+            // Base49's realStartActivityLocked return code propagates, so
+            // a failed registration is visible to startActivityAms /
+            // startActivitiesLocked instead of reading as success.
             return realStartActivityLocked(sourceRecord.processRecord.appThread, shadow, resolvedType,
                     resultTo, resultWho, requestCode, flags, options);
         }
@@ -396,16 +436,25 @@ public class ActivityStack {
                                           Bundle options,
                                           int userId, ActivityRecord sourceRecord, ActivityInfo activityInfo, int launchMode,
                                           ActivityRecord callerRecord) {
+        if (sourceRecord == null || sourceRecord.processRecord == null
+                || sourceRecord.processRecord.appThread == null) {
+            // Base49 guard (1.2.1 dropped it and would NPE on a null top
+            // record), but fall back through the expanded new-task path so
+            // a for-result start keeps its D1 registration and caller
+            // stamp instead of degrading to a plain NEW_TASK launch.
+            return startActivityInNewTaskLocked(userId, intent, resolvedType, activityInfo, resultTo, resultWho,
+                    requestCode, flags, options, callerRecord, launchMode);
+        }
         ActivityRecord selfRecord = newActivityRecord(intent, activityInfo, resultTo, userId);
-        // DevxyzClone 1.1.5 (STUDY-KATANA-SIDE §5 #1): same caller stamp
-        // as the new-task branch. NOTE: this method's existing
-        // "sourceRecord" parameter is the TARGET task's top record (the
-        // tail passes it for its appThread), NOT the resolved caller -
-        // when the target task is a pre-existing Katana task it is a
-        // Katana activity, and stamping from it would name Katana as its
-        // own caller. The resolved caller is therefore passed separately
-        // (callerRecord, startActivityLocked's sourceRecord) and is the
-        // only stamp source; null leaves the stamp unset.
+        // DevxyzClone 1.1.5 (STUDY-KATANA-SIDE): same caller stamp as the
+        // new-task branch. NOTE: this method's existing "sourceRecord"
+        // parameter is the TARGET task's top record (the tail passes it
+        // for its appThread), NOT the resolved caller — when the target
+        // task is a pre-existing Katana task it is a Katana activity, and
+        // stamping from it would name Katana as its own caller. The
+        // resolved caller is therefore passed separately (callerRecord,
+        // startActivityLocked's sourceRecord) and is the only stamp
+        // source; null leaves the stamp unset.
         if (callerRecord != null && callerRecord.info != null) {
             selfRecord.callerPackage = callerRecord.info.packageName;
             selfRecord.callerComponent = callerRecord.component;
@@ -427,12 +476,13 @@ public class ActivityStack {
             flags &= ~ActivityManagerCompat.START_FLAG_NATIVE_DEBUGGING;
             flags &= ~ActivityManagerCompat.START_FLAG_TRACK_ALLOCATION;
 
-            BRIActivityManager.get(BRActivityManagerNative.get().getDefault()).startActivity(appThread, BlackBoxCore.getHostPkg(), intent,
+            Integer result = BRIActivityManager.get(BRActivityManagerNative.get().getDefault()).startActivity(appThread, BlackBoxCore.getHostPkg(), intent,
                     resolvedType, resultTo, resultWho, requestCode, flags, null, options);
+            return result != null ? result : -1;
         } catch (Throwable e) {
-            e.printStackTrace();
+            Log.e(TAG, "Failed to ask ActivityManager to start " + intent, e);
+            return -1;
         }
-        return 0;
     }
 
     private ActivityRecord getTopActivityRecord() {
@@ -461,12 +511,14 @@ public class ActivityStack {
             assert resources != null;
             typedArray = resources.newTheme().obtainStyledAttributes(id, BRRstyleable.get().Window());
             boolean windowIsTranslucent = typedArray.getBoolean(BRRstyleable.get().Window_windowIsTranslucent(), false);
-            if (windowIsTranslucent) {
+            boolean forceOpaqueProxy = shouldForceOpaqueProxy(activityInfo);
+            if (windowIsTranslucent && !forceOpaqueProxy) {
                 shadow.setComponent(new ComponentName(BlackBoxCore.getHostPkg(), ProxyManifest.TransparentProxyActivity(vpid)));
             } else {
                 shadow.setComponent(new ComponentName(BlackBoxCore.getHostPkg(), ProxyManifest.getProxyActivity(vpid)));
             }
-            Slog.d(TAG, activityInfo + ", windowIsTranslucent: " + windowIsTranslucent);
+            Slog.d(TAG, activityInfo + ", windowIsTranslucent: " + windowIsTranslucent
+                    + ", forceOpaqueProxy: " + forceOpaqueProxy);
         } catch (Throwable e) {
             e.printStackTrace();
             shadow.setComponent(new ComponentName(BlackBoxCore.getHostPkg(), ProxyManifest.getProxyActivity(vpid)));
@@ -475,8 +527,21 @@ public class ActivityStack {
                 typedArray.recycle();
             }
         }
+        IntentSanitizer.sanitizeClassExtrasForIpc(intent);
         ProxyActivityRecord.saveStub(shadow, intent, target.mActivityInfo, target.mActivityRecord, target.mUserId);
         return shadow;
+    }
+
+    private boolean shouldForceOpaqueProxy(ActivityInfo activityInfo) {
+        if (activityInfo == null) {
+            return false;
+        }
+
+        // Samsung Health's sign-in authenticator declares a translucent window, but
+        // running it through TransparentProxyActivity leaves the proxy task top-resumed
+        // while the real auth windows are focused. That stalls the sign-in flow.
+        return "com.sec.android.app.shealth".equals(activityInfo.packageName)
+                && "com.samsung.android.app.shealth.accounts.AuthenticatorActivity".equals(activityInfo.name);
     }
 
     private void finishAllActivity(int userId) {
@@ -484,11 +549,49 @@ public class ActivityStack {
             for (ActivityRecord activity : task.activities) {
                 if (activity.userId == userId) {
                     if (activity.finished) {
+                        if (activity.processRecord == null || activity.processRecord.bActivityThread == null) {
+                            continue;
+                        }
                         try {
                             activity.processRecord.bActivityThread.finishActivity(activity.token);
                         } catch (RemoteException ignored) {
+                        } catch (RuntimeException error) {
+                            Log.w(TAG, "Could not finish guest activity " + activity.component, error);
                         }
                     }
+                }
+            }
+        }
+    }
+
+    public void removeUser(int userId) {
+        synchronized (mTasks) {
+            for (TaskRecord task : mTasks.values()) {
+                if (task.userId != userId) {
+                    continue;
+                }
+                for (ActivityRecord activity : task.activities) {
+                    activity.finished = true;
+                }
+            }
+        }
+        finishAllActivity(userId);
+
+        synchronized (mTasks) {
+            Iterator<Map.Entry<Integer, TaskRecord>> tasks = mTasks.entrySet().iterator();
+            while (tasks.hasNext()) {
+                if (tasks.next().getValue().userId == userId) {
+                    tasks.remove();
+                }
+            }
+        }
+        synchronized (mLaunchingActivities) {
+            Iterator<ActivityRecord> launching = mLaunchingActivities.iterator();
+            while (launching.hasNext()) {
+                ActivityRecord record = launching.next();
+                if (record.userId == userId) {
+                    mHandler.removeMessages(LAUNCH_TIME_OUT, record);
+                    launching.remove();
                 }
             }
         }
@@ -630,27 +733,24 @@ public class ActivityStack {
             if (activityRecordByToken != null) {
                 ActivityRecord resultTo = findActivityRecordByToken(userId, activityRecordByToken.resultTo);
                 boolean resultToFound = resultTo != null;
-                // DevxyzClone 1.1.5 (STUDY-KATANA-SIDE §5 #1): the caller
-                // stamped on the record at creation time wins over the
-                // resultTo re-lookup. The re-lookup collapses to the host
-                // package whenever either record has been pruned from the
-                // task set, and a host answer here is what sends Katana's
-                // caller validation into the own-cert key-hash trap (see
-                // CHANGES-1.1.5.md). The host fallback below now applies
-                // only when the record itself is unknown, or both the
-                // stamp and the re-lookup miss.
+                // DevxyzClone 1.1.5 (STUDY-KATANA-SIDE): the caller stamped
+                // on the record at creation time wins over the resultTo
+                // re-lookup, which collapses whenever either record has
+                // been pruned from the task set. Base49's privacy fallback
+                // (own virtual package, never the host) is kept for the
+                // both-miss case; 1.2.1 answered the host package there.
                 String answer;
                 if (activityRecordByToken.callerPackage != null) {
                     answer = activityRecordByToken.callerPackage;
                 } else if (resultToFound) {
                     answer = resultTo.info.packageName;
+                } else if (activityRecordByToken.info != null && activityRecordByToken.info.packageName != null) {
+                    answer = activityRecordByToken.info.packageName;
                 } else {
-                    answer = BlackBoxCore.getHostPkg();
+                    answer = BlackBoxCore.getAppPackageName();
                 }
-                // DevxyzClone 1.1.5 (STUDY-KATANA-SIDE §5, observation
-                // hook 1): Katana asking who called it is the decisive
-                // observation - "-> com.jepongdevxyz.appclone" confirms
-                // the caller collapse; "-> com.mobile.legends" kills it.
+                // DevxyzClone 1.1.5 (STUDY-KATANA-SIDE, observation hook):
+                // Katana asking who called it is the decisive observation.
                 if (activityRecordByToken.info != null
                         && "com.facebook.katana".equals(activityRecordByToken.info.packageName)) {
                     DiagLog.log("getCallingPackage for=com.facebook.katana -> " + answer
@@ -658,7 +758,9 @@ public class ActivityStack {
                 }
                 return answer;
             }
-            return BlackBoxCore.getHostPkg();
+            // Android returns null when there is no calling activity. Returning the
+            // host package here only leaks host identity without helping the guest.
+            return BlackBoxCore.getAppPackageName();
         }
     }
 
@@ -667,11 +769,10 @@ public class ActivityStack {
             synchronizeTasks();
             ActivityRecord activityRecordByToken = findActivityRecordByToken(userId, token);
             if (activityRecordByToken != null) {
-                // DevxyzClone 1.1.5 (STUDY-KATANA-SIDE §5 #1): stamped
-                // caller first, same contract as getCallingPackage; the
-                // host ProxyActivity$P0 fallback now applies only when
-                // the record itself is unknown, or both the stamp and
-                // the resultTo re-lookup miss.
+                // DevxyzClone 1.1.5 (STUDY-KATANA-SIDE): stamped caller
+                // first, same contract as getCallingPackage; base49's
+                // privacy fallback below applies only when both the stamp
+                // and the resultTo re-lookup miss.
                 if (activityRecordByToken.callerComponent != null) {
                     return activityRecordByToken.callerComponent;
                 }
@@ -679,14 +780,34 @@ public class ActivityStack {
                 if (resultTo != null) {
                     return resultTo.component;
                 }
+                // Privacy: fall back to the current virtual activity (best-effort).
+                if (activityRecordByToken.component != null) {
+                    return activityRecordByToken.component;
+                }
             }
-            return new ComponentName(BlackBoxCore.getHostPkg(), ProxyActivity.P0.class.getName());
+            String appPkg = BlackBoxCore.getAppPackageName();
+            if (appPkg != null) {
+                return new ComponentName(appPkg, ProxyActivity.P0.class.getName());
+            }
+            return null;
         }
     }
 
     @SuppressWarnings("deprecation")
     private void synchronizeTasks() {
-        List<ActivityManager.RecentTaskInfo> recentTasks = mAms.getRecentTasks(100, 0);
+        if (mAms == null) {
+            return;
+        }
+        final List<ActivityManager.RecentTaskInfo> recentTasks;
+        try {
+            recentTasks = mAms.getRecentTasks(100, 0);
+        } catch (RuntimeException error) {
+            Slog.w(TAG, "Could not refresh recent tasks; retaining current task state", error);
+            return;
+        }
+        if (recentTasks == null) {
+            return;
+        }
         Map<Integer, TaskRecord> newTacks = new LinkedHashMap<>();
         for (int i = recentTasks.size() - 1; i >= 0; i--) {
             ActivityManager.RecentTaskInfo next = recentTasks.get(i);
