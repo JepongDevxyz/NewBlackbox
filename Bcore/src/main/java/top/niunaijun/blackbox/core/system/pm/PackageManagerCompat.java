@@ -33,12 +33,44 @@ import top.niunaijun.blackbox.core.env.AppSystemEnv;
 import top.niunaijun.blackbox.core.env.BEnvironment;
 import top.niunaijun.blackbox.entity.pm.InstallOption;
 import top.niunaijun.blackbox.utils.BzArrayUtils;
+import top.niunaijun.blackbox.utils.DiagLog;
 import top.niunaijun.blackbox.utils.BzFileUtils;
 import top.niunaijun.blackbox.utils.compat.BuildCompat;
 
 
 @SuppressLint({"SdCardPath", "NewApi"})
 public class PackageManagerCompat {
+
+    // DevxyzClone 1.3.3 CI fix: PackageInfo.longVersionCode is a @hide
+    // field - it does not exist in the SDK android.jar, so direct field
+    // access fails compilation ("cannot find symbol"). The public API
+    // since API 28 is setLongVersionCode()/getLongVersionCode(), which
+    // read/write the real hidden field at runtime. minSdk is 21, so
+    // guard both; pre-P devices have no long version code at all.
+    private static void setLongVersionCode(PackageInfo pi, long value) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            return;
+        }
+        try {
+            pi.setLongVersionCode(value);
+        } catch (Throwable t) {
+            DiagLog.log("pmcompat setLongVersionCode FAIL pkg="
+                    + pi.packageName + " value=" + value + " err=" + t);
+        }
+    }
+
+    private static long getLongVersionCode(PackageInfo pi) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            return 0;
+        }
+        try {
+            return pi.getLongVersionCode();
+        } catch (Throwable t) {
+            DiagLog.log("pmcompat getLongVersionCode FAIL pkg="
+                    + pi.packageName + " err=" + t);
+            return 0;
+        }
+    }
 
     public static PackageInfo generatePackageInfo(BPackageSettings ps, int flags, BPackageUserState state, int userId) {
         if (ps == null) {
@@ -68,7 +100,7 @@ public class PackageManagerCompat {
         // checker using getLongVersionCode() - Play Services
         // availability included - saw version 0 and reported
         // SERVICE_VERSION_UPDATE_REQUIRED for a current GMS.
-        pi.longVersionCode = p.mVersionCode;
+        setLongVersionCode(pi, p.mVersionCode);
         pi.versionName = p.mVersionName;
         pi.sharedUserId = p.mSharedUserId;
         pi.sharedUserLabel = p.mSharedUserLabel;
@@ -213,8 +245,8 @@ public class PackageManagerCompat {
         // host PM's version for the same package is authoritative.
         if (base != null && pi.versionCode <= 0 && base.versionCode > 0) {
             pi.versionCode = base.versionCode;
-            pi.longVersionCode = base.longVersionCode > 0
-                    ? base.longVersionCode : base.versionCode;
+            long baseLong = getLongVersionCode(base);
+            setLongVersionCode(pi, baseLong > 0 ? baseLong : base.versionCode);
             if (pi.versionName == null) {
                 pi.versionName = base.versionName;
             }
