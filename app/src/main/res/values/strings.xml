@@ -75,6 +75,9 @@
     <string name="clones_empty">No clones yet.\nTap + to clone an app.</string>
     <string name="clones_profiles">Profiles</string>
     <string name="clone_open">Open clone</string>
+    <string name="protected_badge">Protected</string>
+    <string name="protected_title">Protected app</string>
+    <string name="protected_msg">Ang %s ay protected app (REQUIRE_SECURE_ENV). Ayon sa patakaran ng Google Play, hindi ito puwedeng i-clone ng container apps gaya ng DevxyzClone at Dual Space. Walang override para dito.</string>
     <string name="clone_reset_name">Reset name</string>
 
     <!-- About / lineage credits (ported from Blacks-BlackBox 4.9) -->
