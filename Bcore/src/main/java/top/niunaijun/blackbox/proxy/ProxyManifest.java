@@ -6,7 +6,7 @@ import top.niunaijun.blackbox.BlackBoxCore;
 
 
 public class ProxyManifest {
-    public static final int FREE_COUNT = 50;
+    public static final int FREE_COUNT = 100; // 1.3.1: raised from 50; P0-P99 stubs in manifest
 
     public static boolean isProxy(String msg) {
         return getBindProvider().equals(msg) || msg.contains("proxy_content_provider_");
