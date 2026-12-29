@@ -13,6 +13,9 @@
         android:id="@+id/clone_shortcut"
         android:title="@string/app_shortcut" />
     <item
+        android:id="@+id/clone_login_test"
+        android:title="@string/clone_login_test" />
+    <item
         android:id="@+id/clone_clear"
         android:title="@string/app_clear" />
     <item
