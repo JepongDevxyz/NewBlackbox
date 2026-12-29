@@ -1,5 +1,7 @@
 package top.niunaijun.blackboxa.view.setting
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
@@ -45,6 +47,31 @@ class SettingFragment : PreferenceFragmentCompat() {
         }
 
         initSendLogs()
+        initAboutLinks()
+    }
+
+    private fun initAboutLinks() {
+        val linkMap = mapOf(
+            "about_owner" to "https://github.com/Black00Z",
+            "about_newblackbox" to "https://github.com/ALEX5402/NewBlackbox",
+            "about_virtualapp" to "https://github.com/asLody/VirtualApp",
+            "about_virtualapk" to "https://github.com/didi/VirtualAPK",
+            "about_dobby" to "https://github.com/jmpews/Dobby",
+            "about_xdl" to "https://github.com/hexhacking/xDL",
+            "about_blackreflection" to "https://github.com/CodingGay/BlackReflection",
+            "about_freereflection" to "https://github.com/tiann/FreeReflection"
+        )
+        for ((key, url) in linkMap) {
+            findPreference<Preference>(key)?.setOnPreferenceClickListener {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                } catch (_: Exception) {
+                    toast(R.string.share_logs_failed)
+                }
+                true
+            }
+        }
+        findPreference<Preference>("about_ai_note")?.isSelectable = false
     }
 
     private fun initGms() {

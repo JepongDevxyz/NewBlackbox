@@ -1,89 +1,156 @@
-# BlackBox - Virtual Engine
+# DevxyzClone 1.3.0 (engine: Blacks-BlackBox 4.9)
 
-<p align="center">
-  <img src="assets/usage.gif" alt="BlackBox Banner" width="100%"/>
-</p>
+DevxyzClone (`com.jepongdevxyz.appclone`) re-based onto the Black00Z
+Blacks-BlackBox 4.9 engine (commit ef0b30d8), with the DevxyzClone layer
+(clones UI, OAuth WebView, DiagLog, Facebook/Meta stack, network grants)
+ported on top. Lineage credits are kept below and in LICENSE.
 
-BlackBox is a virtual engine that allows you to clone and run virtual applications on Android devices without installing APKs. This project works on Android 5.0 to 14.0+ and supports multiple architectures (ARM64, ARMv7, x86).
+---
 
-## Overview
+# Blacks BlackBox - [▣] ᚠᛟᚱᚲ
 
-This enhanced edition includes bug fixes, stability improvements, and Android 14+ compatibility tailored for modern devices.
+Android app virtualization fork focused on modern Android compatibility and practical validation workflows.
 
-### Key Features
+**In short**: Android 14+ support, Android 16 network/compat hardening, QoL improvements, and slight privacy hardening!
 
-*   **Virtual App Cloning**: Run multiple instances of applications.
-*   **Sandboxed Environment**: Isolated process execution.
-*   **No Root Required**: Runs entirely in userspace.
-*   **Multi-Architecture**: Support for 32-bit and 64-bit apps.
-*   **Device Spoofing**: Modify device information for virtual apps.
-*   **Fake Location**: Spoof GPS coordinates.
 
-## Requirements
+## Why this fork? + Scope
 
-*   **Android Version**: Android 5.0 (API 21) or higher.
-*   **RAM**: 2GB minimum recommended.
-*   **Architecture**: ARMv7a, ARM64-v8a, x86.
+I made this fork to make the apps I actually care about usable in a virtualized setup.
 
-## Build Instructions
+- Priority target: BlackBox working in Work Profile + Instagram support
 
-### Prerequisites
-*   Android Studio (Arctic Fox or newer)
-*   JDK 17
-*   Android SDK 34+
-*   NDK (Version 29.0.13846066)
+- Not everything works yet (and it might never fully do). This fork is deliberately focused on apps I use.
 
-### Building from Source
+- I *might* take requests if an app is genuinely needed.
+- No game support for now (it’s a whole different level of work) besides Hill Climb Racing and Geometry Dash Lite. (Used for testing the BlackBox).
+
+
+## Changes vs BlackBox & NewBlackbox
+
+- Work profiles now work 100% in my validation path
+
+- Android 14+/16 compatibility hardening via additional/updated system-service hooks (e.g. Credential Manager, IME/InputMethodManager, telephony registry)
+
+- Privacy-first behavior tightened in PackageManager surfaces, with an explicit opt-in compatibility fallback toggle (`host_signing_fallback`)
+
+## Changelog
+
+<details>
+<summary>15.12.26 - 4.9 - Stable Beta: Browser, WebView, Backup, Restore and more!</summary>
+
+### Adblock via VPN Toggle
+The BBox now blocks ads with a DNS filter through Android’s local VPN. It checks for a new filter list when you turn it on or open BlackBox, then about every 4 hours while BlackBox stays active.
+
+### Backup, Restore, Cloning and Android IDs
+Apps can be exported as `.00z` packages, with or without their data, and restored later! I also made app discovery and APK/APKS installation more reliable. Virtual Android IDs stay the same between launches.
+
+### WebView and Browser
+Every virtual process gets its own WebView data directory. I tested an embedded login and cache flow on Android 12, plus cloned Brave 1.88.136 and Firefox 155.0.1.
+
+### A few more things
+The Freeze button can be moved by holding it, and its position is saved. I also improved Gallery and MediaStore handling.
+
+</details>
+
+---
+
+---
+
+<details>
+<summary> 10.05.26 - 4.7 Update: .apks support and gallery reworked and updated slightly </summary>
+
+### Gallery . ݁₊ ⊹ . ݁˖ . ݁
+
+Gallery preview now exposes a ```Share to app``` sheet inside Black's B-Box. Images and videos are shared as URIs, and the selected app is started with temporary read permission when it supports the content type. (Beta, at best)
+
+#### APKS / Split APK install
+Added support for installing `.apks` bundles inside Black's B-Box.
+
+If you have a split APK bundle, rename it to `.apks` and install it from inside Black's B-Box through the normal import flow.
+</details>
+
+---
+
+<details>
+<summary> 30.03.26 - 4.6 Update: Freezing, Device Spoofing, and Media Sharing  </summary>
+
+### Gallery . ݁₊ ⊹ . ݁˖ . ݁
+
+Added a ```Send to BlackBox Gallery``` share target that lets users send photos and videos from the phone’s gallery into the virtualized B-Box.
+
+Also includes a barebones gallery app inside Black's B-Box. It even plays videos!
+Barebones, but it works!
+
+#### Freeze ₊˚｡⋆❆⋆｡˚₊
+
+Added a freezer button that lets you instantly freeze and kill a running app.
+
+Ending Instagram doomscrolling with a single click. It is satisfying to do to be honest.
+>Settings -> ```Freeze App instantly```
+
+Also added an auto-freeze feature that can automatically freeze apps when you leave BlackBox.
+>Main view -> Snowflake button
+
+Lastly you can choose per app whether it should be excluded from auto-freeze, so selected apps stay running while everything else is frozen automatically. A bit janky, but it works.
+
+>Enable auto-freeze -> Long-press app in Black’s B-Box -> ```Freeze Options```
+
+#### 𝔻𝕖𝕧𝕚𝕔𝕖 𝕊𝕡𝕠𝕠𝕗𝕚𝕟𝕘
+
+Added device spoofing, so apps inside BlackBox can see a custom device model, manufacturer, and Android ID.
+>Main view -> More options menu -> ```Device Spoofing```
+</details>
+
+---
+
+<details>
+<summary> 27.03.26 - Browser works now </summary>
+
+Brave Browser now runs inside Black’s B-Box on Android 16 (launches successfully and reaches the home/new-tab screen).
+</details>
+
+---
+
+## Current status
+
+- Builds successfully with `:app:assembleDebug`
+- Targets physical ARM64 devices as the primary test path
+- Smoke install+launch flow validated for main + work profiles
+- VPN mode intentionally disabled on Android 14+ until full forwarding is implemented, it was simply not working
+
+
+## Project goals (maybe)
+
+- Improve Android 14+/16 app compatibility (system-service enforcement + crash fixes)
+- Keep validation practical: smoke install/launch runs that produce logs + screenshots
+- Support both main profile and work profiles (multi-user aware)
+- Prefer privacy-first defaults, with explicit opt-in compatibility fallbacks when needed
+
+
+## Quick start
 
 ```bash
-# Clone the repository
-git clone https://github.com/your-repo/NewBlackbox.git
-cd NewBlackbox
+./gradlew :app:assembleDebug
 
-# Build Debug APK
-./gradlew assembleDebug
-
-# Build Release APK
-./gradlew assembleRelease
+adb devices
+adb -s YOUR_DEVICE_SERIAL install --user 0 -r app/build/outputs/apk/debug/BlackBox_*_universal-debug.apk
 ```
 
-## Integration
+Replace `0` with the Android user ID of the work profile when installing there.
 
-To use BlackBox Core in your own project, add the AAR dependency:
+The build includes `arm64-v8a` and `armeabi-v7a`; x86/x86_64 are not currently supported.
 
-```gradle
-dependencies {
-    implementation fileTree(dir: "libs", include: ["*.aar"])
-}
-```
-
-Refer to `Docs.md` for detailed API documentation.
-
-## Troubleshooting
-
-*   **App Crashes**: Check logcat for UID mismatches or permission errors.
-*   **Installation Failures**: Verify potential architecture mismatches or storage permissions.
-*   **Android 15**: Ensure you are using the latest build which handles stricter security policies.
 
 ## Credits
 
-*   **Main Developer**: ALEX502
-*   **Original Framework**: VirtualApp, VirtualAPK
-*   **Native Hooks**: Dobby, xDL
-*   **Reflection**: BlackReflection, FreeReflection
+- Black00Z - Blacks BlackBox
+- ALEX5402 - NewBlackbox
+- asLody - VirtualApp
+- didi - VirtualAPK
+- jmpews - Dobby
+- hexhacking - xDL
+- CodingGay - BlackReflection
+- tiann - FreeReflection
 
-## License
-
-Copyright 2022 BlackBox
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-   http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
+Made with (a lot of) Legacy Code and AI.

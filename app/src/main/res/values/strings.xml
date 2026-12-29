@@ -76,4 +76,35 @@
     <string name="clones_profiles">Profiles</string>
     <string name="clone_open">Open clone</string>
     <string name="clone_reset_name">Reset name</string>
+
+    <!-- About / lineage credits (ported from Blacks-BlackBox 4.9) -->
+    <string name="about_title">About</string>
+    <string name="about_owner_title">Black00Z - Black\'s BlackBox</string>
+    <string name="about_owner_summary">Author and maintainer</string>
+    <string name="about_link_summary">Tap to open source</string>
+    <string name="about_main_base_title">Main Project / Current Base</string>
+    <string name="about_main_base_summary">Fork lineage and active base</string>
+    <string name="about_newblackbox_title">ALEX5402 - NewBlackbox</string>
+    <string name="about_newblackbox_summary">@string/about_link_summary</string>
+    <string name="about_framework_base_title">Framework Base / Core Architecture</string>
+    <string name="about_framework_base_summary">Core virtualization architecture roots</string>
+    <string name="about_virtualapp_title">asLody - VirtualApp</string>
+    <string name="about_virtualapp_summary">@string/about_link_summary</string>
+    <string name="about_virtualapk_title">didi - VirtualAPK</string>
+    <string name="about_virtualapk_summary">@string/about_link_summary</string>
+    <string name="about_native_hooking_title">Native Hooking / Loader</string>
+    <string name="about_native_hooking_summary">Native patching and loader internals</string>
+    <string name="about_dobby_title">jmpews - Dobby</string>
+    <string name="about_dobby_summary">@string/about_link_summary</string>
+    <string name="about_xdl_title">hexhacking - xDL</string>
+    <string name="about_xdl_summary">@string/about_link_summary</string>
+    <string name="about_reflection_title">Reflection / Access Helpers</string>
+    <string name="about_reflection_summary">Reflection and hidden API access helpers</string>
+    <string name="about_blackreflection_title">CodingGay - BlackReflection</string>
+    <string name="about_blackreflection_summary">@string/about_link_summary</string>
+    <string name="about_freereflection_title">tiann - FreeReflection</string>
+    <string name="about_freereflection_summary">@string/about_link_summary</string>
+    <string name="about_ai_note_title">Build Note</string>
+    <string name="about_ai_note_summary">Made with Legacy Code and AI.</string>
+    <string name="share_logs_failed">Failed to prepare logs</string>
 </resources>
