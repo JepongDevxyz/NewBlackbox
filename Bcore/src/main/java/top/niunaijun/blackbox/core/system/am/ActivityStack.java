@@ -143,7 +143,17 @@ public class ActivityStack {
                     + " act=" + intent.getAction()
                     + " cmp=" + intent.getComponent()
                     + " scheme=" + (intent.getData() != null ? intent.getData().getScheme() : null)
+                    + " requestCode=" + requestCode
                     + " resultWho=" + resultWho);
+            // DevxyzClone 1.3.2: a for-result start that resolves to
+            // nothing must still ANSWER the caller. The guest was told
+            // the launch succeeded (the AM hook returns 0), so silence
+            // here hangs the login SDK forever; RESULT_CANCELED is the
+            // signal that makes it fall back (web dialog / error UI).
+            if (requestCode >= 0) {
+                deliverResultCanceled(userId, resultTo, resultWho, requestCode,
+                        "resolve-null");
+            }
             return -1;
         }
         Log.d(TAG, "startActivityLocked : " + resolveInfo.activityInfo);
@@ -312,18 +322,29 @@ public class ActivityStack {
 
         if (deliveredNewIntent) {
             return 0;
-        } else if (newIntentRecord == null && ignore) {
+        } else if (newIntentRecord == null && ignore && requestCode < 0) {
             logRouteLocked("ignore", sourceRecord, activityInfo, resultTo, requestCode);
             return 0;
+        } else if (newIntentRecord == null && ignore) {
+            // DevxyzClone 1.3.2: never silently drop a for-result start
+            // because a same-component launch is in flight - fall
+            // through and launch fresh so the result registration lives.
+            logRouteLocked("ignore-forResult-launch", sourceRecord, activityInfo, resultTo, requestCode);
         }
 
-        if (resultTo == null) {
-            // Caller unknown (no source record for the caller's token):
-            // fall back to the target task's top activity as recipient.
-            ActivityRecord top = taskRecord.getTopActivityRecord();
-            if (top != null) {
-                resultTo = top.token;
-            }
+        if (resultTo == null && requestCode >= 0) {
+            // DevxyzClone 1.3.2: caller unknown (no record for the
+            // caller's token, tasks or launching set). NEVER re-register
+            // the result to the target task's top activity - it ignores
+            // the foreign requestCode and the real caller waits forever,
+            // while the top activity may receive a result it never
+            // asked for. Launch non-result and say so loudly.
+            DiagLog.log("startActivityLocked UNKNOWN-CALLER userId=" + userId
+                    + " cmp=" + activityInfo.packageName + "/" + activityInfo.name
+                    + " requestCode=" + requestCode
+                    + " resultWho=" + resultWho
+                    + " -> launching without result registration");
+            requestCode = -1;
         }
         // DevxyzClone 1.1.4 (STUDY-FB-RETURN-ROUND2, D4): when the caller
         // IS known, resultTo is already the caller's own token and is
@@ -395,6 +416,15 @@ public class ActivityStack {
         Intent shadow = startActivityProcess(userId, intent, activityInfo, record);
 
         boolean forResult = requestCode >= 0 && sourceRecord != null && sourceRecord.processRecord != null;
+        if (requestCode >= 0 && !forResult) {
+            // 1.3.2: result registration impossible (caller record or its
+            // process unknown) - never silent.
+            DiagLog.log("startActivityInNewTaskLocked UNKNOWN-CALLER userId=" + userId
+                    + " cmp=" + activityInfo.packageName + "/" + activityInfo.name
+                    + " requestCode=" + requestCode
+                    + " sourceRecord=" + (sourceRecord != null)
+                    + " -> launching without result registration");
+        }
 
         if (!forResult) {
             // DevxyzClone 1.1.4 (STUDY-FB-RETURN-ROUND2, D1): the task
@@ -527,6 +557,20 @@ public class ActivityStack {
                 typedArray.recycle();
             }
         }
+        // DevxyzClone 1.3.2: carry the guest intent's flags onto the
+        // shadow. Dropping them lost FLAG_ACTIVITY_FORWARD_RESULT
+        // (result never forwarded to the original caller), CLEAR_TOP /
+        // SINGLE_TOP task semantics and GRANT_READ_URI_PERMISSION.
+        // Task-creation flags stay owned by the branch logic in
+        // startActivityInNewTaskLocked / startActivityInSourceTask
+        // (NEW_TASK on a for-result shadow makes real AMS cancel the
+        // registration; CLEAR_TASK would clear the host proxy task -
+        // guest clear-task is already applied virtually above).
+        shadow.addFlags(intent.getFlags()
+                & ~Intent.FLAG_ACTIVITY_NEW_TASK
+                & ~Intent.FLAG_ACTIVITY_MULTIPLE_TASK
+                & ~Intent.FLAG_ACTIVITY_NEW_DOCUMENT
+                & ~Intent.FLAG_ACTIVITY_CLEAR_TASK);
         IntentSanitizer.sanitizeClassExtrasForIpc(intent);
         ProxyActivityRecord.saveStub(shadow, intent, target.mActivityInfo, target.mActivityRecord, target.mUserId);
         return shadow;
@@ -637,8 +681,49 @@ public class ActivityStack {
                     }
                 }
             }
+            if (record == null) {
+                // 1.3.2: a caller still in the launching set (created but
+                // its task already pruned by synchronizeTasks) is still a
+                // known caller - find it here before declaring unknown.
+                synchronized (mLaunchingActivities) {
+                    for (ActivityRecord activity : mLaunchingActivities) {
+                        if (activity.userId == userId && activity.token == token) {
+                            record = activity;
+                            break;
+                        }
+                    }
+                }
+            }
         }
         return record;
+    }
+
+    // DevxyzClone 1.3.2: synthesize RESULT_CANCELED to a for-result
+    // caller whose start could not launch. Delivery goes through the
+    // caller process's IBActivityThread (new AIDL method); every outcome
+    // is DiagLogged - a canceled answer the caller never receives must
+    // at least leave evidence.
+    private void deliverResultCanceled(int userId, IBinder resultTo, String resultWho,
+                                       int requestCode, String reason) {
+        try {
+            ActivityRecord caller = findActivityRecordByToken(userId, resultTo);
+            if (caller == null || caller.processRecord == null
+                    || caller.processRecord.bActivityThread == null) {
+                DiagLog.log("deliverResultCanceled NO-CALLER userId=" + userId
+                        + " requestCode=" + requestCode + " reason=" + reason
+                        + " callerFound=" + (caller != null));
+                return;
+            }
+            caller.processRecord.bActivityThread.deliverActivityResult(
+                    caller.token, resultWho, requestCode,
+                    android.app.Activity.RESULT_CANCELED, null);
+            DiagLog.log("deliverResultCanceled OK caller="
+                    + (caller.info != null ? caller.info.packageName : "null")
+                    + " requestCode=" + requestCode + " reason=" + reason);
+        } catch (Throwable t) {
+            DiagLog.log("deliverResultCanceled FAIL requestCode=" + requestCode
+                    + " reason=" + reason + " err=" + t);
+        }
     }
 
     private TaskRecord findTaskRecordByTaskAffinityLocked(int userId, String taskAffinity) {
