@@ -974,6 +974,507 @@
             android:supportsPictureInPicture="true"
             android:taskAffinity="top.niunaijun.blackbox.task_affinity"
             android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P50"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p50"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P51"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p51"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P52"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p52"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P53"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p53"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P54"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p54"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P55"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p55"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P56"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p56"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P57"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p57"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P58"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p58"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P59"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p59"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P60"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p60"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P61"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p61"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P62"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p62"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P63"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p63"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P64"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p64"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P65"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p65"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P66"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p66"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P67"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p67"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P68"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p68"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P69"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p69"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P70"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p70"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P71"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p71"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P72"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p72"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P73"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p73"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P74"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p74"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P75"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p75"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P76"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p76"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P77"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p77"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P78"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p78"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P79"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p79"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P80"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p80"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P81"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p81"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P82"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p82"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P83"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p83"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P84"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p84"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P85"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p85"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P86"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p86"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P87"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p87"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P88"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p88"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P89"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p89"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P90"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p90"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P91"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p91"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P92"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p92"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P93"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p93"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P94"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p94"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P95"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p95"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P96"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p96"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P97"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p97"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P98"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p98"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+<activity
+            android:name=".proxy.ProxyActivity$P99"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p99"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@style/BTheme" />
+
 
 
         <activity
@@ -1476,6 +1977,507 @@
             android:supportsPictureInPicture="true"
             android:taskAffinity="top.niunaijun.blackbox.task_affinity"
             android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P50"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p50"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P51"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p51"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P52"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p52"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P53"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p53"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P54"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p54"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P55"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p55"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P56"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p56"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P57"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p57"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P58"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p58"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P59"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p59"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P60"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p60"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P61"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p61"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P62"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p62"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P63"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p63"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P64"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p64"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P65"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p65"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P66"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p66"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P67"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p67"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P68"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p68"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P69"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p69"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P70"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p70"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P71"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p71"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P72"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p72"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P73"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p73"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P74"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p74"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P75"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p75"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P76"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p76"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P77"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p77"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P78"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p78"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P79"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p79"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P80"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p80"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P81"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p81"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P82"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p82"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P83"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p83"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P84"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p84"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P85"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p85"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P86"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p86"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P87"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p87"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P88"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p88"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P89"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p89"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P90"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p90"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P91"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p91"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P92"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p92"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P93"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p93"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P94"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p94"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P95"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p95"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P96"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p96"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P97"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p97"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P98"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p98"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.TransparentProxyActivity$P99"
+            android:maxAspectRatio="2.4"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale"
+            android:exported="true"
+            android:process=":p99"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="top.niunaijun.blackbox.task_affinity"
+            android:theme="@android:style/Theme.Translucent" />
+
 
 
         <activity
@@ -1728,6 +2730,257 @@
             android:exported="true"
             android:process=":p48"
             android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P50"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P51"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P52"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P53"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P54"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P55"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P56"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P57"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P58"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P59"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P60"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P61"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P62"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P63"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P64"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P65"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P66"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P67"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P68"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P69"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P70"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P71"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P72"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P73"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P74"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P75"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P76"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P77"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P78"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P79"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P80"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P81"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P82"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P83"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P84"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P85"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P86"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P87"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P88"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P89"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P90"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P91"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P92"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P93"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P94"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P95"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P96"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P97"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P98"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+<activity
+            android:name=".proxy.ProxyPendingActivity$P99"
+            android:exported="true"
+            android:process=":p48"
+            android:theme="@android:style/Theme.Translucent" />
+
 
         <service
             android:name=".proxy.ProxyService$P0"
@@ -1929,6 +3182,207 @@
             android:name=".proxy.ProxyService$P49"
             android:exported="true"
             android:process=":p49" />
+<service
+            android:name=".proxy.ProxyService$P50"
+            android:exported="true"
+            android:process=":p50" />
+<service
+            android:name=".proxy.ProxyService$P51"
+            android:exported="true"
+            android:process=":p51" />
+<service
+            android:name=".proxy.ProxyService$P52"
+            android:exported="true"
+            android:process=":p52" />
+<service
+            android:name=".proxy.ProxyService$P53"
+            android:exported="true"
+            android:process=":p53" />
+<service
+            android:name=".proxy.ProxyService$P54"
+            android:exported="true"
+            android:process=":p54" />
+<service
+            android:name=".proxy.ProxyService$P55"
+            android:exported="true"
+            android:process=":p55" />
+<service
+            android:name=".proxy.ProxyService$P56"
+            android:exported="true"
+            android:process=":p56" />
+<service
+            android:name=".proxy.ProxyService$P57"
+            android:exported="true"
+            android:process=":p57" />
+<service
+            android:name=".proxy.ProxyService$P58"
+            android:exported="true"
+            android:process=":p58" />
+<service
+            android:name=".proxy.ProxyService$P59"
+            android:exported="true"
+            android:process=":p59" />
+<service
+            android:name=".proxy.ProxyService$P60"
+            android:exported="true"
+            android:process=":p60" />
+<service
+            android:name=".proxy.ProxyService$P61"
+            android:exported="true"
+            android:process=":p61" />
+<service
+            android:name=".proxy.ProxyService$P62"
+            android:exported="true"
+            android:process=":p62" />
+<service
+            android:name=".proxy.ProxyService$P63"
+            android:exported="true"
+            android:process=":p63" />
+<service
+            android:name=".proxy.ProxyService$P64"
+            android:exported="true"
+            android:process=":p64" />
+<service
+            android:name=".proxy.ProxyService$P65"
+            android:exported="true"
+            android:process=":p65" />
+<service
+            android:name=".proxy.ProxyService$P66"
+            android:exported="true"
+            android:process=":p66" />
+<service
+            android:name=".proxy.ProxyService$P67"
+            android:exported="true"
+            android:process=":p67" />
+<service
+            android:name=".proxy.ProxyService$P68"
+            android:exported="true"
+            android:process=":p68" />
+<service
+            android:name=".proxy.ProxyService$P69"
+            android:exported="true"
+            android:process=":p69" />
+<service
+            android:name=".proxy.ProxyService$P70"
+            android:exported="true"
+            android:process=":p70" />
+<service
+            android:name=".proxy.ProxyService$P71"
+            android:exported="true"
+            android:process=":p71" />
+<service
+            android:name=".proxy.ProxyService$P72"
+            android:exported="true"
+            android:process=":p72" />
+<service
+            android:name=".proxy.ProxyService$P73"
+            android:exported="true"
+            android:process=":p73" />
+<service
+            android:name=".proxy.ProxyService$P74"
+            android:exported="true"
+            android:process=":p74" />
+<service
+            android:name=".proxy.ProxyService$P75"
+            android:exported="true"
+            android:process=":p75" />
+<service
+            android:name=".proxy.ProxyService$P76"
+            android:exported="true"
+            android:process=":p76" />
+<service
+            android:name=".proxy.ProxyService$P77"
+            android:exported="true"
+            android:process=":p77" />
+<service
+            android:name=".proxy.ProxyService$P78"
+            android:exported="true"
+            android:process=":p78" />
+<service
+            android:name=".proxy.ProxyService$P79"
+            android:exported="true"
+            android:process=":p79" />
+<service
+            android:name=".proxy.ProxyService$P80"
+            android:exported="true"
+            android:process=":p80" />
+<service
+            android:name=".proxy.ProxyService$P81"
+            android:exported="true"
+            android:process=":p81" />
+<service
+            android:name=".proxy.ProxyService$P82"
+            android:exported="true"
+            android:process=":p82" />
+<service
+            android:name=".proxy.ProxyService$P83"
+            android:exported="true"
+            android:process=":p83" />
+<service
+            android:name=".proxy.ProxyService$P84"
+            android:exported="true"
+            android:process=":p84" />
+<service
+            android:name=".proxy.ProxyService$P85"
+            android:exported="true"
+            android:process=":p85" />
+<service
+            android:name=".proxy.ProxyService$P86"
+            android:exported="true"
+            android:process=":p86" />
+<service
+            android:name=".proxy.ProxyService$P87"
+            android:exported="true"
+            android:process=":p87" />
+<service
+            android:name=".proxy.ProxyService$P88"
+            android:exported="true"
+            android:process=":p88" />
+<service
+            android:name=".proxy.ProxyService$P89"
+            android:exported="true"
+            android:process=":p89" />
+<service
+            android:name=".proxy.ProxyService$P90"
+            android:exported="true"
+            android:process=":p90" />
+<service
+            android:name=".proxy.ProxyService$P91"
+            android:exported="true"
+            android:process=":p91" />
+<service
+            android:name=".proxy.ProxyService$P92"
+            android:exported="true"
+            android:process=":p92" />
+<service
+            android:name=".proxy.ProxyService$P93"
+            android:exported="true"
+            android:process=":p93" />
+<service
+            android:name=".proxy.ProxyService$P94"
+            android:exported="true"
+            android:process=":p94" />
+<service
+            android:name=".proxy.ProxyService$P95"
+            android:exported="true"
+            android:process=":p95" />
+<service
+            android:name=".proxy.ProxyService$P96"
+            android:exported="true"
+            android:process=":p96" />
+<service
+            android:name=".proxy.ProxyService$P97"
+            android:exported="true"
+            android:process=":p97" />
+<service
+            android:name=".proxy.ProxyService$P98"
+            android:exported="true"
+            android:process=":p98" />
+<service
+            android:name=".proxy.ProxyService$P99"
+            android:exported="true"
+            android:process=":p99" />
+
 
 
         <provider
@@ -2181,6 +3635,257 @@
             android:authorities="${applicationId}.proxy_content_provider_49"
             android:exported="true"
             android:process=":p49" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P50"
+            android:authorities="${applicationId}.proxy_content_provider_50"
+            android:exported="true"
+            android:process=":p50" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P51"
+            android:authorities="${applicationId}.proxy_content_provider_51"
+            android:exported="true"
+            android:process=":p51" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P52"
+            android:authorities="${applicationId}.proxy_content_provider_52"
+            android:exported="true"
+            android:process=":p52" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P53"
+            android:authorities="${applicationId}.proxy_content_provider_53"
+            android:exported="true"
+            android:process=":p53" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P54"
+            android:authorities="${applicationId}.proxy_content_provider_54"
+            android:exported="true"
+            android:process=":p54" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P55"
+            android:authorities="${applicationId}.proxy_content_provider_55"
+            android:exported="true"
+            android:process=":p55" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P56"
+            android:authorities="${applicationId}.proxy_content_provider_56"
+            android:exported="true"
+            android:process=":p56" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P57"
+            android:authorities="${applicationId}.proxy_content_provider_57"
+            android:exported="true"
+            android:process=":p57" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P58"
+            android:authorities="${applicationId}.proxy_content_provider_58"
+            android:exported="true"
+            android:process=":p58" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P59"
+            android:authorities="${applicationId}.proxy_content_provider_59"
+            android:exported="true"
+            android:process=":p59" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P60"
+            android:authorities="${applicationId}.proxy_content_provider_60"
+            android:exported="true"
+            android:process=":p60" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P61"
+            android:authorities="${applicationId}.proxy_content_provider_61"
+            android:exported="true"
+            android:process=":p61" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P62"
+            android:authorities="${applicationId}.proxy_content_provider_62"
+            android:exported="true"
+            android:process=":p62" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P63"
+            android:authorities="${applicationId}.proxy_content_provider_63"
+            android:exported="true"
+            android:process=":p63" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P64"
+            android:authorities="${applicationId}.proxy_content_provider_64"
+            android:exported="true"
+            android:process=":p64" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P65"
+            android:authorities="${applicationId}.proxy_content_provider_65"
+            android:exported="true"
+            android:process=":p65" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P66"
+            android:authorities="${applicationId}.proxy_content_provider_66"
+            android:exported="true"
+            android:process=":p66" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P67"
+            android:authorities="${applicationId}.proxy_content_provider_67"
+            android:exported="true"
+            android:process=":p67" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P68"
+            android:authorities="${applicationId}.proxy_content_provider_68"
+            android:exported="true"
+            android:process=":p68" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P69"
+            android:authorities="${applicationId}.proxy_content_provider_69"
+            android:exported="true"
+            android:process=":p69" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P70"
+            android:authorities="${applicationId}.proxy_content_provider_70"
+            android:exported="true"
+            android:process=":p70" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P71"
+            android:authorities="${applicationId}.proxy_content_provider_71"
+            android:exported="true"
+            android:process=":p71" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P72"
+            android:authorities="${applicationId}.proxy_content_provider_72"
+            android:exported="true"
+            android:process=":p72" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P73"
+            android:authorities="${applicationId}.proxy_content_provider_73"
+            android:exported="true"
+            android:process=":p73" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P74"
+            android:authorities="${applicationId}.proxy_content_provider_74"
+            android:exported="true"
+            android:process=":p74" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P75"
+            android:authorities="${applicationId}.proxy_content_provider_75"
+            android:exported="true"
+            android:process=":p75" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P76"
+            android:authorities="${applicationId}.proxy_content_provider_76"
+            android:exported="true"
+            android:process=":p76" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P77"
+            android:authorities="${applicationId}.proxy_content_provider_77"
+            android:exported="true"
+            android:process=":p77" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P78"
+            android:authorities="${applicationId}.proxy_content_provider_78"
+            android:exported="true"
+            android:process=":p78" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P79"
+            android:authorities="${applicationId}.proxy_content_provider_79"
+            android:exported="true"
+            android:process=":p79" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P80"
+            android:authorities="${applicationId}.proxy_content_provider_80"
+            android:exported="true"
+            android:process=":p80" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P81"
+            android:authorities="${applicationId}.proxy_content_provider_81"
+            android:exported="true"
+            android:process=":p81" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P82"
+            android:authorities="${applicationId}.proxy_content_provider_82"
+            android:exported="true"
+            android:process=":p82" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P83"
+            android:authorities="${applicationId}.proxy_content_provider_83"
+            android:exported="true"
+            android:process=":p83" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P84"
+            android:authorities="${applicationId}.proxy_content_provider_84"
+            android:exported="true"
+            android:process=":p84" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P85"
+            android:authorities="${applicationId}.proxy_content_provider_85"
+            android:exported="true"
+            android:process=":p85" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P86"
+            android:authorities="${applicationId}.proxy_content_provider_86"
+            android:exported="true"
+            android:process=":p86" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P87"
+            android:authorities="${applicationId}.proxy_content_provider_87"
+            android:exported="true"
+            android:process=":p87" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P88"
+            android:authorities="${applicationId}.proxy_content_provider_88"
+            android:exported="true"
+            android:process=":p88" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P89"
+            android:authorities="${applicationId}.proxy_content_provider_89"
+            android:exported="true"
+            android:process=":p89" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P90"
+            android:authorities="${applicationId}.proxy_content_provider_90"
+            android:exported="true"
+            android:process=":p90" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P91"
+            android:authorities="${applicationId}.proxy_content_provider_91"
+            android:exported="true"
+            android:process=":p91" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P92"
+            android:authorities="${applicationId}.proxy_content_provider_92"
+            android:exported="true"
+            android:process=":p92" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P93"
+            android:authorities="${applicationId}.proxy_content_provider_93"
+            android:exported="true"
+            android:process=":p93" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P94"
+            android:authorities="${applicationId}.proxy_content_provider_94"
+            android:exported="true"
+            android:process=":p94" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P95"
+            android:authorities="${applicationId}.proxy_content_provider_95"
+            android:exported="true"
+            android:process=":p95" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P96"
+            android:authorities="${applicationId}.proxy_content_provider_96"
+            android:exported="true"
+            android:process=":p96" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P97"
+            android:authorities="${applicationId}.proxy_content_provider_97"
+            android:exported="true"
+            android:process=":p97" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P98"
+            android:authorities="${applicationId}.proxy_content_provider_98"
+            android:exported="true"
+            android:process=":p98" />
+<provider
+            android:name=".proxy.ProxyContentProvider$P99"
+            android:authorities="${applicationId}.proxy_content_provider_99"
+            android:exported="true"
+            android:process=":p99" />
+
 
         <service
             android:name=".proxy.ProxyJobService$P0"
@@ -2481,6 +4186,257 @@
             android:exported="true"
             android:permission="android.permission.BIND_JOB_SERVICE"
             android:process=":p49" />
+<service
+            android:name=".proxy.ProxyJobService$P50"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p50" />
+<service
+            android:name=".proxy.ProxyJobService$P51"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p51" />
+<service
+            android:name=".proxy.ProxyJobService$P52"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p52" />
+<service
+            android:name=".proxy.ProxyJobService$P53"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p53" />
+<service
+            android:name=".proxy.ProxyJobService$P54"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p54" />
+<service
+            android:name=".proxy.ProxyJobService$P55"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p55" />
+<service
+            android:name=".proxy.ProxyJobService$P56"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p56" />
+<service
+            android:name=".proxy.ProxyJobService$P57"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p57" />
+<service
+            android:name=".proxy.ProxyJobService$P58"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p58" />
+<service
+            android:name=".proxy.ProxyJobService$P59"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p59" />
+<service
+            android:name=".proxy.ProxyJobService$P60"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p60" />
+<service
+            android:name=".proxy.ProxyJobService$P61"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p61" />
+<service
+            android:name=".proxy.ProxyJobService$P62"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p62" />
+<service
+            android:name=".proxy.ProxyJobService$P63"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p63" />
+<service
+            android:name=".proxy.ProxyJobService$P64"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p64" />
+<service
+            android:name=".proxy.ProxyJobService$P65"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p65" />
+<service
+            android:name=".proxy.ProxyJobService$P66"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p66" />
+<service
+            android:name=".proxy.ProxyJobService$P67"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p67" />
+<service
+            android:name=".proxy.ProxyJobService$P68"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p68" />
+<service
+            android:name=".proxy.ProxyJobService$P69"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p69" />
+<service
+            android:name=".proxy.ProxyJobService$P70"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p70" />
+<service
+            android:name=".proxy.ProxyJobService$P71"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p71" />
+<service
+            android:name=".proxy.ProxyJobService$P72"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p72" />
+<service
+            android:name=".proxy.ProxyJobService$P73"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p73" />
+<service
+            android:name=".proxy.ProxyJobService$P74"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p74" />
+<service
+            android:name=".proxy.ProxyJobService$P75"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p75" />
+<service
+            android:name=".proxy.ProxyJobService$P76"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p76" />
+<service
+            android:name=".proxy.ProxyJobService$P77"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p77" />
+<service
+            android:name=".proxy.ProxyJobService$P78"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p78" />
+<service
+            android:name=".proxy.ProxyJobService$P79"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p79" />
+<service
+            android:name=".proxy.ProxyJobService$P80"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p80" />
+<service
+            android:name=".proxy.ProxyJobService$P81"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p81" />
+<service
+            android:name=".proxy.ProxyJobService$P82"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p82" />
+<service
+            android:name=".proxy.ProxyJobService$P83"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p83" />
+<service
+            android:name=".proxy.ProxyJobService$P84"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p84" />
+<service
+            android:name=".proxy.ProxyJobService$P85"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p85" />
+<service
+            android:name=".proxy.ProxyJobService$P86"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p86" />
+<service
+            android:name=".proxy.ProxyJobService$P87"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p87" />
+<service
+            android:name=".proxy.ProxyJobService$P88"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p88" />
+<service
+            android:name=".proxy.ProxyJobService$P89"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p89" />
+<service
+            android:name=".proxy.ProxyJobService$P90"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p90" />
+<service
+            android:name=".proxy.ProxyJobService$P91"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p91" />
+<service
+            android:name=".proxy.ProxyJobService$P92"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p92" />
+<service
+            android:name=".proxy.ProxyJobService$P93"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p93" />
+<service
+            android:name=".proxy.ProxyJobService$P94"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p94" />
+<service
+            android:name=".proxy.ProxyJobService$P95"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p95" />
+<service
+            android:name=".proxy.ProxyJobService$P96"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p96" />
+<service
+            android:name=".proxy.ProxyJobService$P97"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p97" />
+<service
+            android:name=".proxy.ProxyJobService$P98"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p98" />
+<service
+            android:name=".proxy.ProxyJobService$P99"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":p99" />
+
 
     </application>
 </manifest>
