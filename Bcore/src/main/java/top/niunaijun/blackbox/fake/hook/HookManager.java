@@ -39,8 +39,6 @@ import top.niunaijun.blackbox.fake.service.ISensorPrivacyManagerProxy;
 import top.niunaijun.blackbox.fake.service.ContentResolverProxy;
 import top.niunaijun.blackbox.fake.service.IMiuiSecurityManagerProxy;
 import top.niunaijun.blackbox.fake.service.NetworkPermissionCompat;
-import top.niunaijun.blackbox.fake.service.GmsProxy;
-import top.niunaijun.blackbox.fake.service.GoogleAccountManagerProxy;
 import top.niunaijun.blackbox.fake.service.AudioPermissionProxy;
 
 import top.niunaijun.blackbox.fake.service.INetworkManagementServiceProxy;
@@ -110,8 +108,14 @@ public class HookManager {
             addInjector(new ContentResolverProxy());
             addInjector(new WorkManagerProxy());
             addInjector(new IMiuiSecurityManagerProxy());
-            addInjector(new GmsProxy());
-            addInjector(new GoogleAccountManagerProxy());
+            // 1.3.4: GmsProxy + GoogleAccountManagerProxy are NOT
+            // registered anymore. They served dead/mock Google accounts
+            // that shadowed the real virtual GMS/account lane and made
+            // Google login fail against fake state. The classes stay in
+            // the tree (not deleted) for reference; nothing installs
+            // them.
+            DiagLog.log("hook-skip GmsProxy+GoogleAccountManagerProxy not registered"
+                    + " reason=dead-mock-accounts lane=virtual-gms");
             addInjector(new AudioPermissionProxy());
             addInjector(new ILocationManagerProxy());
             addInjector(new IStorageManagerProxy());
