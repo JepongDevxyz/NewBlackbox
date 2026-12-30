@@ -557,10 +557,11 @@ class ClonesActivity : BaseActivity() {
                             android.content.pm.PackageManager.GET_PROVIDERS,
                         record.userId
                     )
-                    if (pi == null || pi.activities == null) {
+                    val acts = pi?.activities
+                    if (pi == null || acts == null) {
                         "hindi mabasa"
                     } else {
-                        "activities=" + pi.activities.size +
+                        "activities=" + acts.size +
                             " services=" + (pi.services?.size ?: -1) +
                             " receivers=" + (pi.receivers?.size ?: -1) +
                             " providers=" + (pi.providers?.size ?: -1)
