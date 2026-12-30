@@ -230,6 +230,38 @@ public class ActivityManagerCommonProxy {
         DiagLog.log(msg);
     }
 
+    // 1.3.4: fail-closed Google lane. A GMS/GSF/Vending target whose
+    // VIRTUAL resolution failed must never fall through to the host
+    // ActivityManager: the host copy answers under the host identity
+    // (wrong caller package/signatures), so Google login can only fail
+    // confusingly or, worse, bind the clone to the host's account state.
+    // Returning START_INTENT_NOT_RESOLVED lets the SDK take its own
+    // fallback (web / error surface) instead.
+    private static boolean isGoogleTarget(Intent intent) {
+        if (intent == null) {
+            return false;
+        }
+        try {
+            String callerPackage = BActivityThread.getAppPackageName();
+            if (callerPackage != null && callerPackage.equals(BlackBoxCore.getHostPkg())) {
+                return false;
+            }
+            String pkg = intent.getPackage();
+            if (pkg == null && intent.getComponent() != null) {
+                pkg = intent.getComponent().getPackageName();
+            }
+            if ("com.google.android.gms".equals(pkg)
+                    || "com.google.android.gsf".equals(pkg)
+                    || "com.android.vending".equals(pkg)) {
+                return true;
+            }
+            String act = intent.getAction();
+            return act != null && act.startsWith("com.google.android.gms.");
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
     private static int getStartIntentNotResolvedCode() {
         int cached = sStartIntentNotResolved;
         if (cached != START_RESULT_UNRESOLVED) {
@@ -352,6 +384,27 @@ public class ActivityManagerCommonProxy {
                             BlackBoxCore.getHostPkg(),
                             "top.niunaijun.blackboxa.view.clones.OAuthWebActivity"));
                     oauthRewritten.setPackage(null);
+                    // 1.3.4: the rewritten intent is a plain in-container
+                    // activity launch. Task/document flags copied from the
+                    // SDK's browser intent (NEW_TASK / MULTIPLE_TASK /
+                    // NEW_DOCUMENT / CLEAR_TASK) would rip OAuthWebActivity
+                    // into its own task (or clear the guest task), breaking
+                    // the for-result return seam; a selector would make AMS
+                    // resolve the selector instead of our explicit
+                    // component. Strip both, and say so in the log.
+                    int flagsBeforeStrip = oauthRewritten.getFlags();
+                    oauthRewritten.setFlags(flagsBeforeStrip
+                            & ~Intent.FLAG_ACTIVITY_NEW_TASK
+                            & ~Intent.FLAG_ACTIVITY_MULTIPLE_TASK
+                            & ~Intent.FLAG_ACTIVITY_NEW_DOCUMENT
+                            & ~Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                    boolean hadSelector = oauthRewritten.getSelector() != null;
+                    oauthRewritten.setSelector(null);
+                    fbDiagLog("startActivity OAuth flags stripped caller="
+                            + BActivityThread.getAppPackageName()
+                            + " flags 0x" + Integer.toHexString(flagsBeforeStrip)
+                            + " -> 0x" + Integer.toHexString(oauthRewritten.getFlags())
+                            + " selectorStripped=" + hadSelector);
                     oauthRewritten.putExtra("oauth_url", intent.getDataString());
                     oauthRewritten.putExtra("oauth_user_id", BActivityThread.getUserId());
                     oauthRewritten.putExtra("oauth_for_result", rc >= 0);
@@ -478,6 +531,21 @@ public class ActivityManagerCommonProxy {
                         return getStartIntentNotResolvedCode();
                     }
 
+                    // 1.3.4: fail-closed Google (see isGoogleTarget).
+                    // This branch is only reached when virtual
+                    // resolution already FAILED, so the fallthrough below
+                    // would launch the HOST GMS/GSF/Vending under the host
+                    // identity. Refuse as not-resolved instead.
+                    if (isGoogleTarget(intent)) {
+                        fbDiagLog("startActivity BLOCKED google launch caller="
+                                + BActivityThread.getAppPackageName()
+                                + " pkg=" + intent.getPackage()
+                                + " cmp=" + intent.getComponent()
+                                + " act=" + intent.getAction()
+                                + " reason=virtual-resolution-failed result=not-resolved");
+                        return getStartIntentNotResolvedCode();
+                    }
+
                     launchOpenHostActivityInOwnTaskIfNeeded(intent, args);
                     return method.invoke(who, args);
                 }
@@ -504,7 +572,7 @@ public class ActivityManagerCommonProxy {
 
             intent.setExtrasClassLoader(who.getClass().getClassLoader());
             intent.setComponent(new ComponentName(resolveInfo.activityInfo.packageName, resolveInfo.activityInfo.name));
-            BlackBoxCore.getBActivityManager().startActivityAms(BActivityThread.getUserId(),
+            int startRc = BlackBoxCore.getBActivityManager().startActivityAms(BActivityThread.getUserId(),
                     StartActivityCompat.getIntent(args),
                     StartActivityCompat.getResolvedType(args),
                     StartActivityCompat.getResultTo(args),
@@ -512,6 +580,23 @@ public class ActivityManagerCommonProxy {
                     StartActivityCompat.getRequestCode(args),
                     StartActivityCompat.getFlags(args),
                     StartActivityCompat.getOptions(args));
+            // 1.3.4: propagate the real result instead of always telling
+            // the guest START_SUCCESS - a guest told success on a failed
+            // launch waits forever for a result that will never arrive
+            // (login SDKs hang). Positive codes are genuine ActivityManager
+            // START_* values and pass through; the internal negative
+            // failure sentinel (-1 from BActivityManager on service
+            // failure) is mapped to START_INTENT_NOT_RESOLVED, the
+            // not-resolved answer SDKs already handle.
+            if (startRc != 0) {
+                int mappedRc = startRc > 0 ? startRc : getStartIntentNotResolvedCode();
+                fbDiagLog("startActivity virtual launch FAILED caller="
+                        + BActivityThread.getAppPackageName()
+                        + " -> " + resolveInfo.activityInfo.packageName
+                        + "/" + resolveInfo.activityInfo.name
+                        + " rc=" + startRc + " mappedRc=" + mappedRc);
+                return mappedRc;
+            }
             return 0;
         }
 
@@ -541,7 +626,8 @@ public class ActivityManagerCommonProxy {
             // the resolution-failure branch before this is called; this keeps
             // that ordering invariant local to the host-launch path too.
             if (isOAuthWebEscape(intent)
-                    || shouldBlockFacebookNativeLaunch(intent)) {
+                    || shouldBlockFacebookNativeLaunch(intent)
+                    || isGoogleTarget(intent)) {
                 return;
             }
             ResolveInfo hostResolve = BlackBoxCore.getContext().getPackageManager()

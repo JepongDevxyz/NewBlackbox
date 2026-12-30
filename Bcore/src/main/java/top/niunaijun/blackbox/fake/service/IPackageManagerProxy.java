@@ -947,34 +947,112 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                 }
                 return new ArrayList<ResolveInfo>();
             }
-            MethodParameterUtils.replaceUserIdIfNeeded(args, args.length - 1);
-            Object hostOut = method.invoke(who, args);
-            if (!isFacebookAppHiddenFromCurrentApp()
-                    && !shouldHideHostSamsungAccountForSamsungHealthCaller()) {
-                return hostOut;
-            }
-            List<ResolveInfo> hostList = null;
-            if (hostOut instanceof List) {
-                hostList = (List<ResolveInfo>) hostOut;
-            } else if (ParceledListSliceCompat.isParceledListSlice(hostOut)) {
-                try {
-                    hostList = Reflector.with(hostOut).method("getList").call();
-                } catch (Throwable ignored) {
+            // 1.3.4 virtual-first: this hook used to answer from the
+            // HOST PackageManager only (filtered), so a cloned GMS
+            // service (authenticator / sign-in) was invisible to
+            // queryIntentServices probes while the host copy leaked
+            // through. Query the virtual registry first, then merge in
+            // host results for OPEN packages only (plus WebView
+            // providers), keeping the Katana / Samsung / CustomTabs
+            // filters on both halves.
+            Integer flagsBox = MethodParameterUtils.getFirstParam(args, Integer.class);
+            int flags = flagsBox != null ? flagsBox : 0;
+            if (flagsBox == null && args != null) {
+                // Newer AIDL shapes carry flags as long.
+                for (Object arg : args) {
+                    if (arg instanceof Number) {
+                        flags = ((Number) arg).intValue();
+                        break;
+                    }
                 }
             }
-            if (hostList == null) {
-                return hostOut;
+            List<ResolveInfo> merged = new ArrayList<>();
+            java.util.Set<String> seenComponents = new java.util.HashSet<>();
+            int virtualCount = 0;
+            try {
+                Object bpms = BlackBoxCore.getBPackageManager().getServiceWithFallback();
+                if (bpms != null) {
+                    List<ResolveInfo> virtual = ((top.niunaijun.blackbox.core.system.pm.IBPackageManagerService) bpms)
+                            .queryIntentServices(intent, flags, BActivityThread.getUserId());
+                    if (virtual != null) {
+                        if (isFacebookAppHiddenFromCurrentApp()) {
+                            virtual = filterOutFacebookServices(virtual);
+                        }
+                        if (shouldHideHostSamsungAccountForSamsungHealthCaller()) {
+                            virtual = filterOutSamsungAccountServices(virtual);
+                        }
+                        for (ResolveInfo ri : virtual) {
+                            if (ri == null || ri.serviceInfo == null) {
+                                continue;
+                            }
+                            String key = ri.serviceInfo.packageName + "/" + ri.serviceInfo.name;
+                            if (seenComponents.add(key)) {
+                                merged.add(ri);
+                                virtualCount++;
+                            }
+                        }
+                    }
+                }
+            } catch (Throwable t) {
+                diagLog("queryIntentServices virtual query FAIL caller="
+                        + BlackBoxCore.getAppPackageName()
+                        + " " + diagIntentSummary(intent) + " err=" + t);
             }
-            if (isFacebookAppHiddenFromCurrentApp()) {
-                hostList = filterOutFacebookServices(hostList);
+
+            int hostOpenCount = 0;
+            try {
+                MethodParameterUtils.replaceUserIdIfNeeded(args, args.length - 1);
+                Object hostOut = method.invoke(who, args);
+                List<ResolveInfo> hostList = null;
+                if (hostOut instanceof List) {
+                    hostList = (List<ResolveInfo>) hostOut;
+                } else if (ParceledListSliceCompat.isParceledListSlice(hostOut)) {
+                    try {
+                        hostList = Reflector.with(hostOut).method("getList").call();
+                    } catch (Throwable ignored) {
+                    }
+                }
+                if (hostList != null) {
+                    if (isFacebookAppHiddenFromCurrentApp()) {
+                        hostList = filterOutFacebookServices(hostList);
+                    }
+                    if (shouldHideHostSamsungAccountForSamsungHealthCaller()) {
+                        hostList = filterOutSamsungAccountServices(hostList);
+                    }
+                    for (ResolveInfo ri : hostList) {
+                        if (ri == null || ri.serviceInfo == null) {
+                            continue;
+                        }
+                        String hostPkg = ri.serviceInfo.packageName;
+                        // Host half: open packages (and WebView
+                        // providers) only - everything else must come
+                        // from the virtual registry or not at all.
+                        if (!AppSystemEnv.isOpenPackage(hostPkg)
+                                && !isWebViewProviderPackage(hostPkg)) {
+                            continue;
+                        }
+                        String key = hostPkg + "/" + ri.serviceInfo.name;
+                        if (seenComponents.add(key)) {
+                            merged.add(ri);
+                            hostOpenCount++;
+                        }
+                    }
+                }
+            } catch (Throwable t) {
+                // Host half failed; the virtual answer still stands.
+                diagLog("queryIntentServices host query FAIL caller="
+                        + BlackBoxCore.getAppPackageName()
+                        + " " + diagIntentSummary(intent) + " err=" + t
+                        + " result=virtual-only");
             }
-            if (shouldHideHostSamsungAccountForSamsungHealthCaller()) {
-                hostList = filterOutSamsungAccountServices(hostList);
-            }
+            diagLog("queryIntentServices caller=" + BlackBoxCore.getAppPackageName()
+                    + " " + diagIntentSummary(intent)
+                    + " -> virtual=" + virtualCount + " hostOpen=" + hostOpenCount
+                    + " total=" + merged.size());
             if (BuildCompat.isN()) {
-                return ParceledListSliceCompat.create(hostList);
+                return ParceledListSliceCompat.create(merged);
             }
-            return hostList;
+            return merged;
         }
     }
 
@@ -1173,10 +1251,10 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             }
 
             if ("com.android.vending".equals(packageName)) {
-                // base49 privacy-first: fully fake unless the explicit
-                // host_signing_fallback opt-in is enabled (see
-                // fakeVendingPackageInfo).
-                return fakeVendingPackageInfo(who, method, args, flags);
+                // 1.3.4: virtual-installed Vending answers with its real
+                // virtual PackageInfo; the base49 fake is only the
+                // fallback when Vending is not cloned for this user.
+                return vendingPackageInfo(who, method, args, flags, "getPackageInfo");
             }
             
             PackageInfo packageInfo = BlackBoxCore.getBPackageManager().getPackageInfo(packageName, flags, BlackBoxCore.getUserId());
@@ -1372,6 +1450,34 @@ public class IPackageManagerProxy extends BinderInvocationStub {
 
     // base49 vending answer for either getPackageInfo entry point:
     // fully fake unless host_signing_fallback is explicitly opted in.
+    // 1.3.4: Vending lane shared by getPackageInfo /
+    // getPackageInfoVersioned - virtual answer when cloned, fake only
+    // as fallback, decision logged either way.
+    private static PackageInfo vendingPackageInfo(Object who, Method method, Object[] args,
+                                                  int flags, String via) {
+        try {
+            if (BlackBoxCore.getBPackageManager()
+                    .isInstalled("com.android.vending", BlackBoxCore.getUserId())) {
+                PackageInfo virtual = BlackBoxCore.getBPackageManager()
+                        .getPackageInfo("com.android.vending", flags, BlackBoxCore.getUserId());
+                if (virtual != null) {
+                    diagLog(via + " vending caller=" + BlackBoxCore.getAppPackageName()
+                            + " lane=virtual version=" + virtual.versionName);
+                    return virtual;
+                }
+                diagLog(via + " vending caller=" + BlackBoxCore.getAppPackageName()
+                        + " virtualInstalled=true but BPMS answer null lane=fake-fallback");
+            } else {
+                diagLog(via + " vending caller=" + BlackBoxCore.getAppPackageName()
+                        + " virtualInstalled=false lane=fake-fallback");
+            }
+        } catch (Throwable t) {
+            diagLog(via + " vending caller=" + BlackBoxCore.getAppPackageName()
+                    + " virtual check FAIL err=" + t + " lane=fake-fallback");
+        }
+        return fakeVendingPackageInfo(who, method, args, flags);
+    }
+
     private static PackageInfo fakeVendingPackageInfo(Object who, Method method, Object[] args, int flags) {
         PackageInfo fake = createFakeGooglePlayServicesPackageInfo();
         if (shouldAttachSigningInfo(flags) && isHostSigningFallbackEnabled()) {
@@ -1411,7 +1517,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                 return null;
             }
             if ("com.android.vending".equals(packageName)) {
-                return fakeVendingPackageInfo(who, method, args, flags);
+                return vendingPackageInfo(who, method, args, flags, "getPackageInfoVersioned");
             }
             PackageInfo packageInfo = BlackBoxCore.getBPackageManager()
                     .getPackageInfo(packageName, flags, BlackBoxCore.getUserId());
@@ -1476,6 +1582,35 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                 MethodParameterUtils.replaceUserIdIfNeeded(args, args.length - 1);
                 Object passthrough = method.invoke(who, args);
                 diagProbeAnswer(packageName, passthrough != null, "pm-passthrough");
+                // 1.3.4 parity with GetPackageInfo's passthrough branch:
+                // a host-package answer must carry the caller's own
+                // signatures, never the host's real ones (meta-querier
+                // skip included, exactly as the virtual branch above).
+                if (passthrough instanceof PackageInfo
+                        && packageName.equals(BlackBoxCore.getHostPkg())
+                        && shouldAttachSigningInfo(flags)) {
+                    try {
+                        String cur = BlackBoxCore.getAppPackageName();
+                        if (cur != null && !packageName.equals(cur)) {
+                            if (isMetaFamilyCaller(cur)
+                                    || PKG_FACEBOOK_KATANA.equals(cur)) {
+                                diagLog("sigSubst SKIPPED meta-querier caller=" + cur
+                                        + " q=" + packageName + " via=getPackageInfoVersioned-passthrough");
+                            } else {
+                                PackageInfo own = BlackBoxCore.getBPackageManager()
+                                        .getPackageInfo(cur, flags, BlackBoxCore.getUserId());
+                                if (own != null) {
+                                    attachSigningInfo((PackageInfo) passthrough, own);
+                                    diagLog("getPackageInfoVersioned sigSubst applied caller=" + cur
+                                            + " q=" + packageName
+                                            + " via=passthrough sigHash="
+                                            + diagKeyHash(((PackageInfo) passthrough).signatures));
+                                }
+                            }
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
                 return passthrough;
             }
             diagProbeAnswer(packageName, false, "pm-hidden");
@@ -1697,6 +1832,21 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             int flags = MethodParameterUtils.toInt(args[0]);
             List<ApplicationInfo> installedApplications = BlackBoxCore.getBPackageManager().getInstalledApplications(flags, BlackBoxCore.getUserId());
+            // 1.3.4: a caller for whom Katana is hidden must not find it
+            // by enumerating installed apps either (the per-package
+            // probes already answer hidden; enumeration leaked it).
+            if (installedApplications != null && isFacebookAppHiddenFromCurrentApp()) {
+                List<ApplicationInfo> filtered = new ArrayList<>(installedApplications.size());
+                for (ApplicationInfo ai : installedApplications) {
+                    if (ai != null && PKG_FACEBOOK_KATANA.equals(ai.packageName)) {
+                        diagLog("getInstalledApplications caller=" + BlackBoxCore.getAppPackageName()
+                                + " katana filtered (hidden)");
+                        continue;
+                    }
+                    filtered.add(ai);
+                }
+                installedApplications = filtered;
+            }
             return ParceledListSliceCompat.create(installedApplications);
         }
     }
@@ -1708,6 +1858,20 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             int flags = MethodParameterUtils.toInt(args[0]);
             List<PackageInfo> installedPackages = BlackBoxCore.getBPackageManager().getInstalledPackages(flags, BlackBoxCore.getUserId());
+            // 1.3.4: same Katana enumeration filter as
+            // getInstalledApplications above.
+            if (installedPackages != null && isFacebookAppHiddenFromCurrentApp()) {
+                List<PackageInfo> filtered = new ArrayList<>(installedPackages.size());
+                for (PackageInfo pi : installedPackages) {
+                    if (pi != null && PKG_FACEBOOK_KATANA.equals(pi.packageName)) {
+                        diagLog("getInstalledPackages caller=" + BlackBoxCore.getAppPackageName()
+                                + " katana filtered (hidden)");
+                        continue;
+                    }
+                    filtered.add(pi);
+                }
+                installedPackages = filtered;
+            }
             return ParceledListSliceCompat.create(installedPackages);
         }
     }

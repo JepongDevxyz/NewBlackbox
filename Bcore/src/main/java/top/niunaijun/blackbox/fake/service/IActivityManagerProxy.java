@@ -189,6 +189,130 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                 || auth.startsWith("com.facebook.wakizashi"));
     }
 
+    // ===== 1.3.4 fail-closed login lanes (mirrors of the
+    // ActivityManagerCommonProxy / IPackageManagerProxy predicates;
+    // keep in lockstep) =====
+    private static final String ACTION_CUSTOM_TABS_SERVICE =
+            "android.support.customtabs.action.CustomTabsService";
+
+    private static String targetPackageOf(Intent intent) {
+        if (intent == null) {
+            return null;
+        }
+        String pkg = intent.getPackage();
+        if (pkg == null && intent.getComponent() != null) {
+            pkg = intent.getComponent().getPackageName();
+        }
+        return pkg;
+    }
+
+    // GMS/GSF/Vending target (package/component or a
+    // com.google.android.gms.* action). Host caller exempt: this lane
+    // only governs guest processes.
+    private static boolean isGoogleTarget(Intent intent) {
+        if (intent == null) {
+            return false;
+        }
+        try {
+            String callerPackage = BActivityThread.getAppPackageName();
+            if (callerPackage != null && callerPackage.equals(BlackBoxCore.getHostPkg())) {
+                return false;
+            }
+            String pkg = targetPackageOf(intent);
+            if ("com.google.android.gms".equals(pkg)
+                    || "com.google.android.gsf".equals(pkg)
+                    || "com.android.vending".equals(pkg)) {
+                return true;
+            }
+            String act = intent.getAction();
+            return act != null && act.startsWith("com.google.android.gms.");
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    private static boolean isKatanaTarget(Intent intent) {
+        if (intent == null) {
+            return false;
+        }
+        if ("com.facebook.katana".equals(targetPackageOf(intent))) {
+            return true;
+        }
+        String act = intent.getAction();
+        return act != null && (act.startsWith("com.facebook.katana.")
+                || act.startsWith("com.facebook.platform."));
+    }
+
+    // Katana hidden for this caller exactly when IPackageManagerProxy
+    // hides it: ordinary clone caller and native route NOT active
+    // (Katana itself / host / Meta-family / ML are all inside
+    // isKatanaNativeRouteActive's exemptions, but Katana/host must not
+    // be blocked from their own services, so they are exempt here too).
+    private static boolean isKatanaHiddenForCaller() {
+        try {
+            String callerPackage = BActivityThread.getAppPackageName();
+            if (callerPackage == null
+                    || "com.facebook.katana".equals(callerPackage)
+                    || callerPackage.equals(BlackBoxCore.getHostPkg())) {
+                return false;
+            }
+            return !isKatanaNativeRouteActive();
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    // Mirror of IPackageManagerProxy.isCustomTabsDisabledInClone.
+    private static boolean isCustomTabsDisabledForCaller() {
+        try {
+            String callerPackage = BActivityThread.getAppPackageName();
+            if (callerPackage == null
+                    || "com.facebook.katana".equals(callerPackage)
+                    || callerPackage.equals(BlackBoxCore.getHostPkg())) {
+                return false;
+            }
+            return !isKatanaNativeRouteActive();
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    private static boolean isCustomTabsServiceIntent(Intent intent) {
+        return intent != null && ACTION_CUSTOM_TABS_SERVICE.equals(intent.getAction());
+    }
+
+    // 1.3.4: any *webview* component package counts as open for service
+    // binding (Honor/MagicOS WebView provider is not on the AppSystemEnv
+    // open list; IPackageManagerProxy already treats it as passthrough).
+    private static boolean isWebViewComponent(Intent intent) {
+        String pkg = targetPackageOf(intent);
+        return pkg != null && pkg.toLowerCase().contains("webview");
+    }
+
+    // Bind-fail answer in the shape the hooked AIDL method returns:
+    // boolean on old Android, int bind-result on newer (negative =
+    // failure in ContextImpl.bindServiceCommon; -2 avoids the special
+    // -1 not-perceptible value).
+    private static Object bindFailReturn(Method method) {
+        Class<?> rt = method != null ? method.getReturnType() : null;
+        if (rt == boolean.class || rt == Boolean.class) {
+            return false;
+        }
+        if (rt == int.class || rt == Integer.class) {
+            return -2;
+        }
+        return null;
+    }
+
+    private static String intentSummary(Intent intent) {
+        if (intent == null) {
+            return "intent=null";
+        }
+        return "pkg=" + intent.getPackage()
+                + " cmp=" + intent.getComponent()
+                + " act=" + intent.getAction();
+    }
+
     @ProxyMethod("getContentProvider")
     public static class GetContentProvider extends MethodHook {
         @Override
@@ -272,9 +396,38 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                     return content;
                 }
 
+                // 1.3.4 provider lane: a Google authority whose package is
+                // VIRTUAL-installed for this user must be served by the
+                // virtual branch below, never by the host copy (host GMS
+                // answers under the host identity). Only when the package
+                // is NOT virtual-installed does the old host passthrough
+                // remain, and that decision is logged.
+                String googleProviderPkg = null;
+                if (authStr.contains("com.google.android.gms")) {
+                    googleProviderPkg = "com.google.android.gms";
+                } else if (authStr.contains("com.google.android.gsf")) {
+                    googleProviderPkg = "com.google.android.gsf";
+                } else if (authStr.contains("com.android.vending")) {
+                    googleProviderPkg = "com.android.vending";
+                }
+                boolean googleVirtualInstalled = false;
+                if (googleProviderPkg != null) {
+                    try {
+                        googleVirtualInstalled = BlackBoxCore.getBPackageManager()
+                                .isInstalled(googleProviderPkg, BActivityThread.getUserId());
+                    } catch (Throwable ignored) {
+                    }
+                    DiagLog.log("getContentProvider google auth=" + authStr
+                            + " pkg=" + googleProviderPkg
+                            + " caller=" + BActivityThread.getAppPackageName()
+                            + " virtualInstalled=" + googleVirtualInstalled
+                            + " lane=" + (googleVirtualInstalled ? "virtual" : "host-passthrough"));
+                }
+
                 ProviderInfo openHostProviderInfo = BlackBoxCore.getPackageManager()
                         .resolveContentProvider((String) auth, GET_META_DATA);
                 if (openHostProviderInfo != null
+                        && !googleVirtualInstalled
                         && !isMetaProviderAuthority((String) auth)
                         && AppSystemEnv.isOpenPackage(openHostProviderInfo.packageName)) {
                     // Default Samsung Health behavior should not use the phone's Samsung Account
@@ -304,10 +457,11 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                 if (auth.equals("settings")
                         || auth.equals("media")
                         || auth.equals("telephony")
-                        || ((String) auth).contains("com.google.android.gms")
-                        || ((String) auth).contains("com.android.vending")
-                        || ((String) auth).contains("com.google.android.gsf")
-                        || auth.equals("com.google.android.gms.chimera")
+                        || (!googleVirtualInstalled
+                                && (((String) auth).contains("com.google.android.gms")
+                                || ((String) auth).contains("com.android.vending")
+                                || ((String) auth).contains("com.google.android.gsf")
+                                || auth.equals("com.google.android.gms.chimera")))
                         || auth.equals("com.huawei.android.launcher.settings")
                         || auth.equals("com.hihonor.android.launcher.settings")) {
                     content = method.invoke(who, args);
@@ -320,8 +474,17 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                             .resolveContentProvider(
                                     (String) auth, GET_META_DATA, BActivityThread.getUserId());
                     if (providerInfo == null) {
-                        
+                        // 1.3.4: virtual lane answered nothing - fail
+                        // closed (null), never retry against the host.
+                        DiagLog.log("getContentProvider virtual resolve FAIL auth=" + auth
+                                + " caller=" + BActivityThread.getAppPackageName()
+                                + " result=null");
                         return null;
+                    }
+                    if (googleProviderPkg != null) {
+                        DiagLog.log("getContentProvider google virtual serve auth=" + auth
+                                + " providerPkg=" + providerInfo.packageName
+                                + " caller=" + BActivityThread.getAppPackageName());
                     }
 
                     
@@ -339,8 +502,13 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                         args[authIndex] = ProxyManifest.getProxyAuthorities(appConfig.bpid);
                         args[getUserIndex()] = BlackBoxCore.getHostUserId();
                     }
-                    if (providerBinder == null)
+                    if (providerBinder == null) {
+                        DiagLog.log("getContentProvider virtual binder FAIL auth=" + auth
+                                + " providerPkg=" + providerInfo.packageName
+                                + " caller=" + BActivityThread.getAppPackageName()
+                                + " result=null");
                         return null;
+                    }
 
                     content = method.invoke(who, args);
                     Reflector.with(content).field("info").set(providerInfo);
@@ -414,9 +582,43 @@ public class IActivityManagerProxy extends ClassInvocationStub {
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             Intent intent = (Intent) args[1];
             String resolvedType = (String) args[2];
+            // 1.3.4: hidden Katana / disabled CustomTabs services are
+            // refused before any resolution, virtual or host - a start
+            // that reached either copy would run under the wrong
+            // identity or resurrect the killed Custom Tabs route.
+            if (isKatanaTarget(intent) && isKatanaHiddenForCaller()) {
+                DiagLog.log("startService BLOCKED katana caller="
+                        + BActivityThread.getAppPackageName()
+                        + " " + intentSummary(intent) + " result=null (katana hidden)");
+                return null;
+            }
+            if (isCustomTabsServiceIntent(intent) && isCustomTabsDisabledForCaller()) {
+                DiagLog.log("startService BLOCKED customTabs caller="
+                        + BActivityThread.getAppPackageName()
+                        + " " + intentSummary(intent) + " result=null (customTabsKill)");
+                return null;
+            }
             ResolveInfo resolveInfo = BlackBoxCore.getBPackageManager().resolveService(intent, 0, resolvedType, BActivityThread.getUserId());
             if (resolveInfo == null) {
+                // 1.3.4 fail-closed Google: virtual resolution failed, so
+                // the host fallthrough would start HOST GMS/GSF/Vending.
+                if (isGoogleTarget(intent)) {
+                    DiagLog.log("startService BLOCKED google caller="
+                            + BActivityThread.getAppPackageName()
+                            + " " + intentSummary(intent)
+                            + " reason=virtual-resolution-failed result=null");
+                    return null;
+                }
                 return method.invoke(who, args);
+            }
+            if (isGoogleTarget(intent) || isKatanaTarget(intent)
+                    || isCustomTabsServiceIntent(intent)) {
+                DiagLog.log("startService virtual resolve caller="
+                        + BActivityThread.getAppPackageName()
+                        + " " + intentSummary(intent)
+                        + " -> " + (resolveInfo.serviceInfo != null
+                                ? resolveInfo.serviceInfo.packageName + "/" + resolveInfo.serviceInfo.name
+                                : null));
             }
 
             int requireForegroundIndex = getRequireForeground();
@@ -531,8 +733,10 @@ public class IActivityManagerProxy extends ClassInvocationStub {
     }
 
     public static Object BindServiceCommon(Object who, Method method, Object[] args,int callingPackageIndex) throws Throwable {
+        Intent intentForFailClosed = null;
         try {
             Intent intent = (Intent) args[2];
+            intentForFailClosed = intent;
             String resolvedType = (String) args[3];
             IServiceConnection connection = (IServiceConnection) args[4];
 
@@ -556,10 +760,39 @@ public class IActivityManagerProxy extends ClassInvocationStub {
 
             
 
+            // 1.3.4: hidden Katana / disabled CustomTabs binds are
+            // refused up front (bind-fail), before virtual or host
+            // resolution - see StartService for the reasoning.
+            if (isKatanaTarget(intent) && isKatanaHiddenForCaller()) {
+                DiagLog.log("bindService BLOCKED katana method=" + method.getName()
+                        + " caller=" + BActivityThread.getAppPackageName()
+                        + " " + intentSummary(intent) + " result=bind-fail (katana hidden)");
+                return bindFailReturn(method);
+            }
+            if (isCustomTabsServiceIntent(intent) && isCustomTabsDisabledForCaller()) {
+                DiagLog.log("bindService BLOCKED customTabs method=" + method.getName()
+                        + " caller=" + BActivityThread.getAppPackageName()
+                        + " " + intentSummary(intent) + " result=bind-fail (customTabsKill)");
+                return bindFailReturn(method);
+            }
+
             int userId = intent.getIntExtra("_B_|_UserId", -1);
             userId = userId == -1 ? BActivityThread.getUserId() : userId;
             ResolveInfo resolveInfo = BlackBoxCore.getBPackageManager().resolveService(intent, 0, resolvedType, userId);
-            if (resolveInfo != null || AppSystemEnv.isOpenPackage(intent.getComponent())) {
+            boolean openComponent = AppSystemEnv.isOpenPackage(intent.getComponent())
+                    || isWebViewComponent(intent);
+            // 1.3.4: every bind resolve decision on record (method /
+            // caller / target / result), so a login bind that went host,
+            // virtual, or nowhere is answerable from the DiagLog alone.
+            DiagLog.log("bindService resolve method=" + method.getName()
+                    + " caller=" + BActivityThread.getAppPackageName()
+                    + " " + intentSummary(intent)
+                    + " virtual=" + (resolveInfo != null && resolveInfo.serviceInfo != null
+                            ? resolveInfo.serviceInfo.packageName + "/" + resolveInfo.serviceInfo.name
+                            : null)
+                    + " open=" + openComponent
+                    + " webview=" + isWebViewComponent(intent));
+            if (resolveInfo != null || openComponent) {
                 Intent proxyIntent = BlackBoxCore.getBActivityManager().bindService(intent,
                         connection == null ? null : connection.asBinder(),
                         resolvedType,
@@ -616,6 +849,26 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                     args[2] = proxyIntent;
                     return method.invoke(who, args);
                 }
+                // 1.3.4 fail-closed Google: the virtual/open lane
+                // produced no proxy intent, so falling through would bind
+                // the HOST GMS/GSF/Vending service under the host
+                // identity. Refuse the bind instead.
+                if (isGoogleTarget(intent)) {
+                    DiagLog.log("bindService BLOCKED google method=" + method.getName()
+                            + " caller=" + BActivityThread.getAppPackageName()
+                            + " " + intentSummary(intent)
+                            + " reason=no-virtual-proxy-intent result=bind-fail");
+                    return bindFailReturn(method);
+                }
+            }
+            // 1.3.4 fail-closed Google: virtual resolution failed and the
+            // component is not open - never host-bind GMS/GSF/Vending.
+            if (isGoogleTarget(intent)) {
+                DiagLog.log("bindService BLOCKED google method=" + method.getName()
+                        + " caller=" + BActivityThread.getAppPackageName()
+                        + " " + intentSummary(intent)
+                        + " reason=virtual-resolution-failed result=bind-fail");
+                return bindFailReturn(method);
             }
             return method.invoke(who, args);
         } catch (InvocationTargetException e) {
@@ -625,6 +878,21 @@ public class IActivityManagerProxy extends ClassInvocationStub {
             throw failure;
         } catch (Exception e) {
             Slog.e(TAG, "BindServiceCommon: Unexpected error", e);
+            // 1.3.4: the error fallthrough must not resurrect a blocked
+            // lane - a Google/Katana/CustomTabs bind that threw on the
+            // way here still fails closed instead of host-binding.
+            if (intentForFailClosed != null
+                    && (isGoogleTarget(intentForFailClosed)
+                    || (isKatanaTarget(intentForFailClosed) && isKatanaHiddenForCaller())
+                    || (isCustomTabsServiceIntent(intentForFailClosed)
+                            && isCustomTabsDisabledForCaller()))) {
+                DiagLog.log("bindService BLOCKED method=" + method.getName()
+                        + " caller=" + BActivityThread.getAppPackageName()
+                        + " " + intentSummary(intentForFailClosed)
+                        + " reason=exception-fallthrough err=" + e.getClass().getSimpleName()
+                        + " result=bind-fail");
+                return bindFailReturn(method);
+            }
             return method.invoke(who, args);
         }
     }
