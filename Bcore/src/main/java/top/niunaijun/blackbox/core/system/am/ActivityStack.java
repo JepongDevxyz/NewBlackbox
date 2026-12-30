@@ -57,6 +57,8 @@ public class ActivityStack {
     private final Set<ActivityRecord> mLaunchingActivities = new HashSet<>();
 
     public static final int LAUNCH_TIME_OUT = 0;
+    // Sentinel: real AMS call threw; launch may or may not have happened.
+    private static final int LAUNCH_OUTCOME_UNKNOWN = Integer.MIN_VALUE;
     private final Handler mHandler = new Handler(Looper.getMainLooper()) {
         @Override
         public void handleMessage(Message msg) {
@@ -160,6 +162,12 @@ public class ActivityStack {
         ActivityInfo activityInfo = resolveInfo.activityInfo;
 
         ActivityRecord sourceRecord = findActivityRecordByToken(userId, resultTo);
+        // DevxyzClone 1.3.4: keep the caller's original token before
+        // nulling. The UNKNOWN-CALLER paths below need it to synthesize
+        // RESULT_CANCELED back to the caller (deliverResultCanceled also
+        // searches other users' tasks by token identity); nulling first
+        // threw away the only handle on the caller.
+        IBinder originalResultTo = resultTo;
         if (sourceRecord == null) {
             resultTo = null;
         }
@@ -195,7 +203,7 @@ public class ActivityStack {
         if (taskRecord == null || taskRecord.needNewTask()) {
             logRouteLocked("newTask", sourceRecord, activityInfo, resultTo, requestCode);
             return startActivityInNewTaskLocked(userId, intent, resolvedType, activityInfo, resultTo, resultWho,
-                    requestCode, flags, options, sourceRecord, launchModeFlags);
+                    requestCode, flags, options, sourceRecord, launchModeFlags, originalResultTo);
         }
         
         mAms.moveTaskToFront(taskRecord.id, 0);
@@ -343,6 +351,19 @@ public class ActivityStack {
                     + " cmp=" + activityInfo.packageName + "/" + activityInfo.name
                     + " requestCode=" + requestCode
                     + " resultWho=" + resultWho
+                    + " hasToken=" + (originalResultTo != null));
+            // 1.3.4: answer the caller instead of launching a login UI
+            // whose result can never return. If the synthesized
+            // RESULT_CANCELED was delivered, do NOT also launch (that
+            // would give the caller a cancel AND a stray UI). Only when
+            // delivery was impossible (no record/process for the token)
+            // fall back to the old launch-without-registration, loudly.
+            if (originalResultTo != null && deliverResultCanceled(userId, originalResultTo,
+                    resultWho, requestCode, "unknown-caller")) {
+                return -1;
+            }
+            DiagLog.log("startActivityLocked UNKNOWN-CALLER cancel undeliverable userId=" + userId
+                    + " requestCode=" + requestCode
                     + " -> launching without result registration");
             requestCode = -1;
         }
@@ -354,7 +375,7 @@ public class ActivityStack {
         // waits forever.
         logRouteLocked("sourceTask", sourceRecord, activityInfo, resultTo, requestCode);
         return startActivityInSourceTask(intent,
-                resolvedType, resultTo, resultWho, requestCode, flags, options, userId, topActivityRecord, activityInfo, launchModeFlags, sourceRecord);
+                resolvedType, resultTo, resultWho, requestCode, flags, options, userId, topActivityRecord, activityInfo, launchModeFlags, sourceRecord, originalResultTo);
     }
 
     // DevxyzClone 1.1.3 (STUDY-FB-NATIVE-RETURN): one DiagLog line per
@@ -401,7 +422,29 @@ public class ActivityStack {
 
     private int startActivityInNewTaskLocked(int userId, Intent intent, String resolvedType, ActivityInfo
             activityInfo, IBinder resultTo, String resultWho, int requestCode, int flags,
-            Bundle options, ActivityRecord sourceRecord, int launchMode) {
+            Bundle options, ActivityRecord sourceRecord, int launchMode, IBinder originalResultTo) {
+        boolean forResult = requestCode >= 0 && sourceRecord != null && sourceRecord.processRecord != null;
+        if (requestCode >= 0 && !forResult) {
+            // 1.3.2: result registration impossible (caller record or its
+            // process unknown) - never silent.
+            // 1.3.4: synthesize RESULT_CANCELED to the caller token kept
+            // from before nulling; if delivered, do not launch at all
+            // (cancel + stray login UI would be a double outcome). Only
+            // an undeliverable cancel falls back to launching without
+            // result registration.
+            DiagLog.log("startActivityInNewTaskLocked UNKNOWN-CALLER userId=" + userId
+                    + " cmp=" + activityInfo.packageName + "/" + activityInfo.name
+                    + " requestCode=" + requestCode
+                    + " sourceRecord=" + (sourceRecord != null)
+                    + " hasToken=" + (originalResultTo != null));
+            if (originalResultTo != null && deliverResultCanceled(userId, originalResultTo,
+                    resultWho, requestCode, "unknown-caller-newTask")) {
+                return -1;
+            }
+            DiagLog.log("startActivityInNewTaskLocked UNKNOWN-CALLER cancel undeliverable userId="
+                    + userId + " requestCode=" + requestCode
+                    + " -> launching without result registration");
+        }
         ActivityRecord record = newActivityRecord(intent, activityInfo, resultTo, userId);
         // DevxyzClone 1.1.5 (STUDY-KATANA-SIDE): stamp the caller onto the
         // record NOW, while startActivityLocked's resolution of it (from
@@ -413,17 +456,20 @@ public class ActivityStack {
             record.callerPackage = sourceRecord.info.packageName;
             record.callerComponent = sourceRecord.component;
         }
-        Intent shadow = startActivityProcess(userId, intent, activityInfo, record);
-
-        boolean forResult = requestCode >= 0 && sourceRecord != null && sourceRecord.processRecord != null;
-        if (requestCode >= 0 && !forResult) {
-            // 1.3.2: result registration impossible (caller record or its
-            // process unknown) - never silent.
-            DiagLog.log("startActivityInNewTaskLocked UNKNOWN-CALLER userId=" + userId
+        Intent shadow;
+        try {
+            shadow = startActivityProcess(userId, intent, activityInfo, record);
+        } catch (Throwable t) {
+            // 1.3.4: a launch failure on a for-result start must ANSWER
+            // the caller, not propagate and leave the SDK hanging.
+            DiagLog.log("startActivityInNewTaskLocked LAUNCH-FAIL userId=" + userId
                     + " cmp=" + activityInfo.packageName + "/" + activityInfo.name
-                    + " requestCode=" + requestCode
-                    + " sourceRecord=" + (sourceRecord != null)
-                    + " -> launching without result registration");
+                    + " requestCode=" + requestCode + " err=" + t);
+            if (requestCode >= 0) {
+                deliverResultCanceled(userId, originalResultTo, resultWho, requestCode,
+                        "process-start-failed");
+            }
+            return -1;
         }
 
         if (!forResult) {
@@ -453,11 +499,27 @@ public class ActivityStack {
             // Base49's realStartActivityLocked return code propagates, so
             // a failed registration is visible to startActivityAms /
             // startActivitiesLocked instead of reading as success.
-            return realStartActivityLocked(sourceRecord.processRecord.appThread, shadow, resolvedType,
+            int rc = realStartActivityLocked(sourceRecord.processRecord.appThread, shadow, resolvedType,
                     resultTo, resultWho, requestCode, flags, options);
+            answerLaunchFailure(userId, originalResultTo, resultWho, requestCode, rc,
+                    "newTask-realStart");
+            return rc;
         }
 
-        BlackBoxCore.getContext().startActivity(shadow);
+        try {
+            BlackBoxCore.getContext().startActivity(shadow);
+        } catch (Throwable t) {
+            DiagLog.log("startActivityInNewTaskLocked LAUNCH-FAIL context-start userId=" + userId
+                    + " cmp=" + activityInfo.packageName + "/" + activityInfo.name
+                    + " requestCode=" + requestCode + " err=" + t);
+            if (requestCode >= 0) {
+                // Reached only when the UNKNOWN-CALLER cancel above was
+                // undeliverable, so this attempt cannot double-deliver.
+                deliverResultCanceled(userId, originalResultTo, resultWho, requestCode,
+                        "context-start-failed");
+            }
+            return -1;
+        }
         return 0;
     }
 
@@ -465,7 +527,7 @@ public class ActivityStack {
                                           IBinder resultTo, String resultWho, int requestCode, int flags,
                                           Bundle options,
                                           int userId, ActivityRecord sourceRecord, ActivityInfo activityInfo, int launchMode,
-                                          ActivityRecord callerRecord) {
+                                          ActivityRecord callerRecord, IBinder originalResultTo) {
         if (sourceRecord == null || sourceRecord.processRecord == null
                 || sourceRecord.processRecord.appThread == null) {
             // Base49 guard (1.2.1 dropped it and would NPE on a null top
@@ -473,7 +535,7 @@ public class ActivityStack {
             // a for-result start keeps its D1 registration and caller
             // stamp instead of degrading to a plain NEW_TASK launch.
             return startActivityInNewTaskLocked(userId, intent, resolvedType, activityInfo, resultTo, resultWho,
-                    requestCode, flags, options, callerRecord, launchMode);
+                    requestCode, flags, options, callerRecord, launchMode, originalResultTo);
         }
         ActivityRecord selfRecord = newActivityRecord(intent, activityInfo, resultTo, userId);
         // DevxyzClone 1.1.5 (STUDY-KATANA-SIDE): same caller stamp as the
@@ -489,13 +551,29 @@ public class ActivityStack {
             selfRecord.callerPackage = callerRecord.info.packageName;
             selfRecord.callerComponent = callerRecord.component;
         }
-        Intent shadow = startActivityProcess(userId, intent, activityInfo, selfRecord);
+        Intent shadow;
+        try {
+            shadow = startActivityProcess(userId, intent, activityInfo, selfRecord);
+        } catch (Throwable t) {
+            // 1.3.4: answer a for-result caller on launch failure.
+            DiagLog.log("startActivityInSourceTask LAUNCH-FAIL userId=" + userId
+                    + " cmp=" + activityInfo.packageName + "/" + activityInfo.name
+                    + " requestCode=" + requestCode + " err=" + t);
+            if (requestCode >= 0) {
+                deliverResultCanceled(userId, originalResultTo, resultWho, requestCode,
+                        "process-start-failed-sourceTask");
+            }
+            return -1;
+        }
         shadow.setAction(UUID.randomUUID().toString());
         shadow.addFlags(launchMode);
         if (resultTo == null) {
             shadow.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         }
-        return realStartActivityLocked(sourceRecord.processRecord.appThread, shadow, resolvedType, resultTo, resultWho, requestCode, flags, options);
+        int rc = realStartActivityLocked(sourceRecord.processRecord.appThread, shadow, resolvedType, resultTo, resultWho, requestCode, flags, options);
+        answerLaunchFailure(userId, originalResultTo, resultWho, requestCode, rc,
+                "sourceTask-realStart");
+        return rc;
     }
 
     private int realStartActivityLocked(IInterface appThread, Intent intent, String resolvedType,
@@ -511,7 +589,15 @@ public class ActivityStack {
             return result != null ? result : -1;
         } catch (Throwable e) {
             Log.e(TAG, "Failed to ask ActivityManager to start " + intent, e);
-            return -1;
+            // 1.3.4: an exception here means the launch outcome is
+            // UNKNOWN (AMS may have launched and registered the result),
+            // unlike a negative return code which is AMS's definite
+            // refusal. The sentinel keeps answerLaunchFailure from
+            // synthesizing a RESULT_CANCELED that could double-deliver
+            // alongside a real result.
+            DiagLog.log("realStartActivityLocked outcome-unknown requestCode=" + requestCode
+                    + " err=" + e);
+            return LAUNCH_OUTCOME_UNKNOWN;
         }
     }
 
@@ -703,16 +789,32 @@ public class ActivityStack {
     // caller process's IBActivityThread (new AIDL method); every outcome
     // is DiagLogged - a canceled answer the caller never receives must
     // at least leave evidence.
-    private void deliverResultCanceled(int userId, IBinder resultTo, String resultWho,
+    // 1.3.4: returns whether the cancel was actually handed to the
+    // caller process, so callers can avoid a double outcome (cancel +
+    // launch, or cancel + cancel). The token search also falls back to
+    // other users' tasks/launching set: a caller record filed under a
+    // different virtual user (e.g. a GMS-user activity calling into an
+    // app-user target) is still the same binder token, and answering it
+    // beats declaring it unknown.
+    private boolean deliverResultCanceled(int userId, IBinder resultTo, String resultWho,
                                        int requestCode, String reason) {
         try {
             ActivityRecord caller = findActivityRecordByToken(userId, resultTo);
+            if (caller == null && resultTo != null) {
+                caller = findActivityRecordByTokenAnyUser(resultTo);
+                if (caller != null) {
+                    DiagLog.log("deliverResultCanceled caller found under userId="
+                            + caller.userId + " (start userId=" + userId + ")"
+                            + " requestCode=" + requestCode + " reason=" + reason);
+                }
+            }
             if (caller == null || caller.processRecord == null
                     || caller.processRecord.bActivityThread == null) {
                 DiagLog.log("deliverResultCanceled NO-CALLER userId=" + userId
                         + " requestCode=" + requestCode + " reason=" + reason
-                        + " callerFound=" + (caller != null));
-                return;
+                        + " callerFound=" + (caller != null)
+                        + " hasToken=" + (resultTo != null));
+                return false;
             }
             caller.processRecord.bActivityThread.deliverActivityResult(
                     caller.token, resultWho, requestCode,
@@ -720,10 +822,56 @@ public class ActivityStack {
             DiagLog.log("deliverResultCanceled OK caller="
                     + (caller.info != null ? caller.info.packageName : "null")
                     + " requestCode=" + requestCode + " reason=" + reason);
+            return true;
         } catch (Throwable t) {
             DiagLog.log("deliverResultCanceled FAIL requestCode=" + requestCode
                     + " reason=" + reason + " err=" + t);
+            return false;
         }
+    }
+
+    private ActivityRecord findActivityRecordByTokenAnyUser(IBinder token) {
+        if (token == null) {
+            return null;
+        }
+        for (TaskRecord next : mTasks.values()) {
+            for (ActivityRecord activity : next.activities) {
+                if (activity.token == token) {
+                    return activity;
+                }
+            }
+        }
+        synchronized (mLaunchingActivities) {
+            for (ActivityRecord activity : mLaunchingActivities) {
+                if (activity.token == token) {
+                    return activity;
+                }
+            }
+        }
+        return null;
+    }
+
+    // DevxyzClone 1.3.4: a definite launch failure (negative AMS return
+    // code) on a for-result start synthesizes RESULT_CANCELED exactly
+    // once - this helper is the single place that decision is made for
+    // the realStart paths, and each start call reaches at most one of
+    // them before returning. LAUNCH_OUTCOME_UNKNOWN never synthesizes:
+    // AMS may have launched, and a real result may still arrive.
+    private void answerLaunchFailure(int userId, IBinder originalResultTo, String resultWho,
+                                     int requestCode, int rc, String where) {
+        if (requestCode < 0 || rc >= 0) {
+            return;
+        }
+        if (rc == LAUNCH_OUTCOME_UNKNOWN) {
+            DiagLog.log("answerLaunchFailure SKIP outcome-unknown where=" + where
+                    + " userId=" + userId + " requestCode=" + requestCode);
+            return;
+        }
+        DiagLog.log("answerLaunchFailure where=" + where + " userId=" + userId
+                + " requestCode=" + requestCode + " rc=" + rc
+                + " -> synthesize RESULT_CANCELED");
+        deliverResultCanceled(userId, originalResultTo, resultWho, requestCode,
+                "launch-failed-" + where);
     }
 
     private TaskRecord findTaskRecordByTaskAffinityLocked(int userId, String taskAffinity) {
