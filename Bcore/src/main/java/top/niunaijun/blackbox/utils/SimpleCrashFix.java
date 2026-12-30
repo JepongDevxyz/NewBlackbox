@@ -1,106 +1,156 @@
 package top.niunaijun.blackbox.utils;
 
-import android.content.Context;
-import android.content.ContextWrapper;
+import android.os.Process;
 import android.util.Log;
-import android.app.Application;
 
 import top.niunaijun.blackbox.BlackBoxCore;
 
 
+/**
+ * DevxyzClone 1.3.4 (crash consolidation): this handler used to SWALLOW
+ * whole crash categories (null-context, GMS, WebView, AttributionSource,
+ * social-media) by returning from uncaughtException without delegating.
+ * The thread died silently, the process limped on in a half-dead state,
+ * and the only trace was a one-line sendLogs caption with no stack - so
+ * a login/switch crash inside a clone was invisible. Now every category
+ * is DiagLogged with the FULL stack under CRASH-SWALLOWED-REMOVED and
+ * then delegated to the previous handler exactly like a fatal crash.
+ * Nothing is swallowed anymore; sendLogs is no longer used here.
+ */
 public class SimpleCrashFix {
     private static final String TAG = "SimpleCrashFix";
     private static boolean sIsInstalled = false;
+    private static volatile Thread.UncaughtExceptionHandler sInstalledHandler;
+    // Re-entry guard: if logging/delegating somehow re-enters this handler
+    // on the same thread, delegate directly instead of recursing.
+    private static final ThreadLocal<Boolean> sHandling = new ThreadLocal<>();
 
-    
     public static void installSimpleFix() {
         if (sIsInstalled) {
             Slog.d(TAG, "Simple crash fix already installed");
             return;
         }
-        
+
         try {
             Slog.d(TAG, "Installing essential crash fix...");
-            
-            
+
+
             installGlobalExceptionHandler();
-            
-            
+
+
             installContextWrapperHook();
-            
+
             sIsInstalled = true;
             Slog.d(TAG, "Essential crash fix installed successfully");
         } catch (Exception e) {
             Slog.e(TAG, "Failed to install essential crash fix: " + e.getMessage(), e);
         }
     }
-    
-    
+
+
     private static void installGlobalExceptionHandler() {
         try {
-            
-            Thread.UncaughtExceptionHandler currentHandler = Thread.getDefaultUncaughtExceptionHandler();
-            
-            Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+
+            final Thread.UncaughtExceptionHandler currentHandler =
+                    Thread.getDefaultUncaughtExceptionHandler();
+            if (currentHandler != null && currentHandler == sInstalledHandler) {
+                Slog.d(TAG, "Global exception handler already ours, not re-wrapping");
+                return;
+            }
+
+            Thread.UncaughtExceptionHandler handler = new Thread.UncaughtExceptionHandler() {
                 @Override
                 public void uncaughtException(Thread thread, Throwable throwable) {
-                    
-                    if (isNullContextCrash(throwable)) {
-                        Slog.w(TAG, "Caught null context crash, preventing crash: " + throwable.getMessage());
-                        BlackBoxCore.get().sendLogs("CRASH DETECTED (Caught/NullContext): " + throwable.getMessage(), true);
-                        return; 
+                    if (Boolean.TRUE.equals(sHandling.get())) {
+                        delegate(currentHandler, thread, throwable);
+                        return;
                     }
-
-                    
-                    if (isGooglePlayServicesCrash(throwable)) {
-                        Slog.w(TAG, "Caught Google Play Services crash, preventing crash: " + throwable.getMessage());
-                        BlackBoxCore.get().sendLogs("CRASH DETECTED (Caught/GMS): " + throwable.getMessage(), true);
-                        return; 
-                    }
-
-                    
-                    if (isWebViewCrash(throwable)) {
-                        Slog.w(TAG, "Caught WebView crash, preventing crash: " + throwable.getMessage());
-                        BlackBoxCore.get().sendLogs("CRASH DETECTED (Caught/WebView): " + throwable.getMessage(), true);
-                        return; 
-                    }
-
-                    
-                    if (isAttributionSourceCrash(throwable)) {
-                        Slog.w(TAG, "Caught AttributionSource crash, preventing crash: " + throwable.getMessage());
-                        BlackBoxCore.get().sendLogs("CRASH DETECTED (Caught/Attribution): " + throwable.getMessage(), true);
-                        return; 
-                    }
-
-                    
-                    if (isSocialMediaAppCrash(throwable)) {
-                        Slog.w(TAG, "Caught social media app crash, preventing crash: " + throwable.getMessage());
-                        BlackBoxCore.get().sendLogs("CRASH DETECTED (Caught/SocialMedia): " + throwable.getMessage(), true);
-                        return; 
-                    }
-
-                    
-                    Slog.e(TAG, "Fatal crash detected, attempting to report before death...");
+                    sHandling.set(Boolean.TRUE);
                     try {
-                         BlackBoxCore.get().sendLogs("FATAL CRASH (Uncaught): " + throwable.getMessage(), false);
-                    } catch (Throwable e) {
-                         Slog.e(TAG, "Failed to report fatal crash: " + e.getMessage());
+                        String category = crashCategory(throwable);
+                        // 1.3.4: full stack to DiagLog, then delegate.
+                        // The old per-category `return` swallow is gone.
+                        DiagLog.log("CRASH-SWALLOWED-REMOVED category=" + category
+                                + " pkg=" + safeAppPackage()
+                                + " process=" + safeProcessName()
+                                + " pid=" + Process.myPid()
+                                + " thread=" + (thread != null ? thread.getName() : "null")
+                                + "\n" + Log.getStackTraceString(throwable));
+                        Slog.e(TAG, "Uncaught crash category=" + category
+                                + ", logged to DiagLog, delegating", throwable);
+                    } catch (Throwable t) {
+                        Slog.e(TAG, "Failed to DiagLog crash: " + t.getMessage());
+                    } finally {
+                        sHandling.remove();
                     }
-
-                    
-                    if (currentHandler != null) {
-                        currentHandler.uncaughtException(thread, throwable);
-                    }
+                    delegate(currentHandler, thread, throwable);
                 }
-            });
-            
+            };
+            sInstalledHandler = handler;
+            Thread.setDefaultUncaughtExceptionHandler(handler);
+
             Slog.d(TAG, "Global exception handler installed successfully");
         } catch (Exception e) {
             Slog.e(TAG, "Failed to install global exception handler: " + e.getMessage(), e);
         }
     }
-    
-    
+
+    private static void delegate(Thread.UncaughtExceptionHandler previous,
+                                 Thread thread, Throwable throwable) {
+        if (previous != null && previous != sInstalledHandler) {
+            previous.uncaughtException(thread, throwable);
+        } else {
+            // No previous handler: never swallow a fatal crash into a
+            // zombie process - reproduce the runtime's kill behaviour.
+            DiagLog.log("CRASH-SWALLOWED-REMOVED no previous handler, killing process pid="
+                    + Process.myPid());
+            Process.killProcess(Process.myPid());
+            System.exit(10);
+        }
+    }
+
+    private static String crashCategory(Throwable throwable) {
+        if (isNullContextCrash(throwable)) {
+            return "NullContext";
+        }
+        if (isGooglePlayServicesCrash(throwable)) {
+            return "GMS";
+        }
+        if (isWebViewCrash(throwable)) {
+            return "WebView";
+        }
+        if (isAttributionSourceCrash(throwable)) {
+            return "Attribution";
+        }
+        if (isSocialMediaAppCrash(throwable)) {
+            return "SocialMedia";
+        }
+        return "Fatal";
+    }
+
+    private static String safeAppPackage() {
+        try {
+            String pkg = BlackBoxCore.getAppPackageName();
+            return pkg != null ? pkg : BlackBoxCore.getHostPkg();
+        } catch (Throwable t) {
+            return "unknown";
+        }
+    }
+
+    private static String safeProcessName() {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                String name = android.app.Application.getProcessName();
+                if (name != null) {
+                    return name;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return "pid" + Process.myPid();
+    }
+
+
     private static void installContextWrapperHook() {
         try {
             

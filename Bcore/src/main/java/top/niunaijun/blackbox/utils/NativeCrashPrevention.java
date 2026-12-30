@@ -3,6 +3,7 @@ package top.niunaijun.blackbox.utils;
 import android.content.Context;
 import android.os.Build;
 import android.os.Process;
+import android.util.Log;
 import android.system.Os;
 import android.system.StructStat;
 
@@ -22,6 +23,8 @@ public class NativeCrashPrevention {
     private static final String TAG = "NativeCrashPrevention";
     private static boolean sIsInitialized = false;
     private static volatile Thread.UncaughtExceptionHandler sPreviousUncaughtHandler;
+    private static volatile Thread.UncaughtExceptionHandler sInstalledHandler;
+    private static final ThreadLocal<Boolean> sHandling = new ThreadLocal<>();
     
     
     private static final Map<String, PreventionResult> sPreventionCache = new HashMap<>();
@@ -92,13 +95,22 @@ public class NativeCrashPrevention {
             Slog.d(TAG, "Signal handlers prepared (requires native implementation)");
             
             
-            sPreviousUncaughtHandler = Thread.getDefaultUncaughtExceptionHandler();
-            Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+            Thread.UncaughtExceptionHandler current =
+                    Thread.getDefaultUncaughtExceptionHandler();
+            if (current != null && current == sInstalledHandler) {
+                // Already ours: re-wrapping would make sPrevious point at
+                // ourselves and delegate in a loop.
+                return;
+            }
+            sPreviousUncaughtHandler = current;
+            Thread.UncaughtExceptionHandler handler = new Thread.UncaughtExceptionHandler() {
                 @Override
                 public void uncaughtException(Thread thread, Throwable throwable) {
                     handleNativeCrash(thread, throwable);
                 }
-            });
+            };
+            sInstalledHandler = handler;
+            Thread.setDefaultUncaughtExceptionHandler(handler);
             
         } catch (Exception e) {
             Slog.w(TAG, "Failed to install signal handlers: " + e.getMessage());
@@ -107,39 +119,82 @@ public class NativeCrashPrevention {
     
     
     private static void handleNativeCrash(Thread thread, Throwable throwable) {
+        // DevxyzClone 1.3.4 (crash consolidation): the recovered-return
+        // swallow is removed. attemptNativeCrashRecovery() "succeeds"
+        // almost always (clearNativeCaches just runs System.gc() and
+        // returns true), so the old code returned without delegating for
+        // nearly every crash whose message mentioned a native pattern -
+        // thread dead, process zombie, no stack anywhere. Now the full
+        // stack goes to DiagLog under CRASH-SWALLOWED-REMOVED and the
+        // crash is ALWAYS delegated to the previous handler exactly once,
+        // recovered or not.
+        if (Boolean.TRUE.equals(sHandling.get())) {
+            delegateToPrevious(thread, throwable);
+            return;
+        }
+        sHandling.set(Boolean.TRUE);
         try {
-            String threadName = thread.getName();
-            String errorMessage = throwable.getMessage();
-            
-            Slog.w(TAG, "Native crash detected in thread: " + threadName + " - " + errorMessage);
-            
-            
-            if (isNativeCrash(throwable)) {
-                Slog.w(TAG, "Native crash confirmed, attempting recovery");
-                
-                
-                boolean recovered = attemptNativeCrashRecovery(thread, throwable);
-                
-                if (recovered) {
-                    Slog.d(TAG, "Successfully recovered from native crash");
-                    return; 
-                } else {
-                    Slog.w(TAG, "Failed to recover from native crash");
-                }
+            String threadName = thread != null ? thread.getName() : "null";
+            boolean nativeCrash = isNativeCrash(throwable);
+            boolean recovered = false;
+            if (nativeCrash) {
+                recovered = attemptNativeCrashRecovery(thread, throwable);
             }
-            
-            
-            Thread.UncaughtExceptionHandler originalHandler = getOriginalExceptionHandler();
-            if (originalHandler != null) {
-                originalHandler.uncaughtException(thread, throwable);
-            }
-            
-        } catch (Exception e) {
-            Slog.e(TAG, "Error handling native crash: " + e.getMessage());
+            DiagLog.log("CRASH-SWALLOWED-REMOVED category=Native"
+                    + " nativeCrash=" + nativeCrash
+                    + " recovered=" + recovered
+                    + " pkg=" + safeAppPackage()
+                    + " process=" + safeProcessName()
+                    + " pid=" + Process.myPid()
+                    + " thread=" + threadName
+                    + "\n" + Log.getStackTraceString(throwable));
+            Slog.w(TAG, "Crash in thread " + threadName + " nativeCrash=" + nativeCrash
+                    + " recovered=" + recovered + ", logged to DiagLog, delegating");
+        } catch (Throwable t) {
+            Slog.e(TAG, "Error handling native crash: " + t.getMessage());
+        } finally {
+            sHandling.remove();
+        }
+        delegateToPrevious(thread, throwable);
+    }
+
+    private static void delegateToPrevious(Thread thread, Throwable throwable) {
+        Thread.UncaughtExceptionHandler originalHandler = getOriginalExceptionHandler();
+        if (originalHandler != null && originalHandler != sInstalledHandler) {
+            originalHandler.uncaughtException(thread, throwable);
+        } else {
+            // No previous handler: never swallow a fatal crash into a
+            // zombie process - reproduce the runtime's kill behaviour.
+            DiagLog.log("CRASH-SWALLOWED-REMOVED category=Native no previous handler,"
+                    + " killing process pid=" + Process.myPid());
+            Process.killProcess(Process.myPid());
+            System.exit(10);
         }
     }
-    
-    
+
+    private static String safeAppPackage() {
+        try {
+            String pkg = BlackBoxCore.getAppPackageName();
+            return pkg != null ? pkg : BlackBoxCore.getHostPkg();
+        } catch (Throwable t) {
+            return "unknown";
+        }
+    }
+
+    private static String safeProcessName() {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                String name = android.app.Application.getProcessName();
+                if (name != null) {
+                    return name;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return "pid" + Process.myPid();
+    }
+
+
     private static boolean isNativeCrash(Throwable throwable) {
         if (throwable == null) return false;
         

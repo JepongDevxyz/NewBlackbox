@@ -56,7 +56,13 @@ public final class WebViewRendererSlots {
         if (index < 0 || index >= POOL_SIZE) {
             return null;
         }
-        int mapped = slotForCurrentProcess() * SLOTS_PER_PROCESS + index;
+        // 1.3.4 collision fix: Chromium's allocator may hand this process
+        // any index in the pool (not just 0..3), so fold it into this
+        // guest's reserved range with index % SLOTS_PER_PROCESS. The old
+        // slot*4 + index mapped e.g. slot 1 / index 4 to 8, which is slot
+        // 2's first service - two guests could bind the same renderer.
+        int mapped = slotForCurrentProcess() * SLOTS_PER_PROCESS
+                + (index % SLOTS_PER_PROCESS);
         if (mapped < 0 || mapped >= POOL_SIZE || mapped == index) {
             return null;
         }
