@@ -212,8 +212,13 @@ public class BActivityThread extends IBActivityThread.Stub {
         try {
             service = (Service) classLoader.loadClass(serviceInfo.name).newInstance();
         } catch (ClassNotFoundException e) {
-            
-            if (serviceInfo.name.contains("google.android.gms") || 
+            // 1.3.4: never silent - a missing service class (GMS
+            // authenticator above all) is exactly the evidence a failed
+            // login needs, package/class/stage/result on record.
+            DiagLog.log("createService FAIL pkg=" + serviceInfo.packageName
+                    + " class=" + serviceInfo.name
+                    + " stage=loadClass result=null err=ClassNotFoundException");
+            if (serviceInfo.name.contains("google.android.gms") ||
                 serviceInfo.name.contains("google.android.location")) {
                 Slog.w(TAG, "Google Play Services class not found, skipping: " + serviceInfo.name);
                 return null;
@@ -223,6 +228,9 @@ public class BActivityThread extends IBActivityThread.Stub {
                     + ": " + e.toString());
             return null;
         } catch (Exception e) {
+            DiagLog.log("createService FAIL pkg=" + serviceInfo.packageName
+                    + " class=" + serviceInfo.name
+                    + " stage=instantiate result=null err=" + e);
             e.printStackTrace();
             Slog.e(TAG, "Unable to instantiate service " + serviceInfo.name
                     + ": " + e.toString());
@@ -247,8 +255,10 @@ public class BActivityThread extends IBActivityThread.Stub {
             service.onCreate();
             return service;
         } catch (Exception e) {
-            
-            if (serviceInfo.name.contains("google.android.gms") || 
+            DiagLog.log("createService FAIL pkg=" + serviceInfo.packageName
+                    + " class=" + serviceInfo.name
+                    + " stage=attach-onCreate result=null err=" + e);
+            if (serviceInfo.name.contains("google.android.gms") ||
                 serviceInfo.name.contains("google.android.location")) {
                 Slog.w(TAG, "Google Play Services service creation failed, skipping: " + serviceInfo.name);
                 return null;
@@ -267,8 +277,10 @@ public class BActivityThread extends IBActivityThread.Stub {
         try {
             service = (JobService) classLoader.loadClass(serviceInfo.name).newInstance();
         } catch (ClassNotFoundException e) {
-            
-            if (serviceInfo.name.contains("google.android.gms") || 
+            DiagLog.log("createJobService FAIL pkg=" + serviceInfo.packageName
+                    + " class=" + serviceInfo.name
+                    + " stage=loadClass result=null err=ClassNotFoundException");
+            if (serviceInfo.name.contains("google.android.gms") ||
                 serviceInfo.name.contains("google.android.location")) {
                 Slog.w(TAG, "Google Play Services JobService class not found, skipping: " + serviceInfo.name);
                 return null;
