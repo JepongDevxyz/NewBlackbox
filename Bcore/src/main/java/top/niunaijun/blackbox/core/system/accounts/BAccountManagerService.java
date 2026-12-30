@@ -24,6 +24,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.Message;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.os.RemoteException;
@@ -67,6 +68,7 @@ import top.niunaijun.blackbox.core.system.user.BUserHandle;
 import top.niunaijun.blackbox.utils.BzArrayUtils;
 import top.niunaijun.blackbox.utils.CloseUtils;
 import top.niunaijun.blackbox.utils.BzFileUtils;
+import top.niunaijun.blackbox.utils.DiagLog;
 import top.niunaijun.blackbox.utils.Slog;
 import top.niunaijun.blackbox.utils.compat.AccountManagerCompat;
 
@@ -89,7 +91,21 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
 
     private final LinkedList<TokenCache> mTokenCaches = new LinkedList<>();
     private final LinkedHashMap<String, Session> mSessions = new LinkedHashMap<String, Session>();
-    private final Handler mHandler = new Handler(Looper.getMainLooper());
+    // 1.3.4: the handler now actually dispatches MESSAGE_TIMED_OUT
+    // (previously cancelTimeout removed messages nobody ever sent or
+    // handled, so a stuck authenticator session hung the caller
+    // forever). Sessions schedule it in bind(); close() cancels it.
+    private final Handler mHandler = new Handler(Looper.getMainLooper(), msg -> {
+        if (msg.what == MESSAGE_TIMED_OUT && msg.obj instanceof Session) {
+            ((Session) msg.obj).onTimedOut();
+            return true;
+        }
+        return false;
+    });
+    // Non-launch sessions should answer promptly; launch sessions wait
+    // on the user in the authenticator UI, so they get longer.
+    private static final long SESSION_TIMEOUT_MS = 10 * 60 * 1000L;
+    private static final long SESSION_LAUNCH_TIMEOUT_MS = 30 * 60 * 1000L;
 
     private final Context mContext;
 
@@ -599,6 +615,63 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
         
     }
 
+    // 1.3.4: stamp the caller's VIRTUAL identity into the options the
+    // authenticator (GMS above all) validates against. Real AMS fills
+    // KEY_CALLER_UID / KEY_CALLER_PID / KEY_ANDROID_PACKAGE_NAME from
+    // the Binder caller; here the Binder caller is the guest process
+    // but its host uid is the HOST app's uid, so the old code (host
+    // Binder uid, or nothing at all in addAccount/updateCredentials)
+    // made GMS validate the host identity and reject the login. The
+    // virtual appId comes from the calling pid's ProcessRecord; if no
+    // record is found, fall back to the guest package's virtual uid
+    // from the package registry - never the host Binder uid. Returns
+    // the (possibly newly created) bundle; null options are guarded.
+    private Bundle injectCallerIdentity(Bundle options, String method, int userId) {
+        Bundle out = options != null ? options : new Bundle();
+        int callingPid = Binder.getCallingPid();
+        String callerPkg = out.getString(AccountManager.KEY_ANDROID_PACKAGE_NAME);
+        int callerAppId = -1;
+        String source = "none";
+        try {
+            ProcessRecord record = BProcessManagerService.get().findProcessByPid(callingPid);
+            if (record != null) {
+                callerPkg = record.getPackageName();
+                int virtualUid = record.buid > 0 ? record.buid
+                        : (record.info != null ? record.info.uid : -1);
+                if (virtualUid > 0) {
+                    callerAppId = BUserHandle.getAppId(virtualUid);
+                    source = "processRecord";
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        if (callerAppId < 0 && callerPkg != null
+                && !callerPkg.equals(BlackBoxCore.getHostPkg())) {
+            try {
+                android.content.pm.ApplicationInfo ai =
+                        mPms.getApplicationInfo(callerPkg, 0, userId);
+                if (ai != null && ai.uid > 0) {
+                    callerAppId = BUserHandle.getAppId(ai.uid);
+                    source = "packageRegistry";
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        if (callerAppId < 0) {
+            callerAppId = BUserHandle.AID_APP_START;
+            source = "fallback-aid-app-start";
+        }
+        out.putInt(AccountManager.KEY_CALLER_UID, callerAppId);
+        out.putInt(AccountManager.KEY_CALLER_PID, callingPid);
+        if (callerPkg != null) {
+            out.putString(AccountManager.KEY_ANDROID_PACKAGE_NAME, callerPkg);
+        }
+        DiagLog.log("account " + method + " callerIdentity pkg=" + callerPkg
+                + " appId=" + callerAppId + " pid=" + callingPid
+                + " userId=" + userId + " source=" + source);
+        return out;
+    }
+
     @Override
     public void getAuthToken(IAccountManagerResponse response, Account account, String authTokenType, boolean notifyOnAuthFailure, boolean expectActivityLaunch, Bundle loginOptions, int userId) throws RemoteException {
         Preconditions.checkArgument(response != null, "response cannot be null");
@@ -624,14 +697,14 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
                 authenticatorInfo != null && authenticatorInfo.desc.customTokens;
 
         
-        final String callerPkg = loginOptions.getString(AccountManager.KEY_ANDROID_PACKAGE_NAME);
-
-        
-        loginOptions.putInt(AccountManager.KEY_CALLER_UID, Binder.getCallingUid());
-        loginOptions.putInt(AccountManager.KEY_CALLER_PID, Binder.getCallingPid());
+        // 1.3.4: null-guarded, virtual caller identity (see
+        // injectCallerIdentity) instead of the host Binder uid. The
+        // final local is what the Session below captures.
+        final Bundle authOptions = injectCallerIdentity(loginOptions, "getAuthToken", userId);
+        final String callerPkg = authOptions.getString(AccountManager.KEY_ANDROID_PACKAGE_NAME);
 
         if (notifyOnAuthFailure) {
-            loginOptions.putBoolean(AccountManagerCompat.KEY_NOTIFY_ON_FAILURE, true);
+            authOptions.putBoolean(AccountManagerCompat.KEY_NOTIFY_ON_FAILURE, true);
         }
 
         
@@ -678,19 +751,16 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
                 false ) {
             @Override
             protected String toDebugString(long now) {
-                if (loginOptions != null) loginOptions.keySet();
                 return super.toDebugString(now) + ", getAuthToken"
                         + ", " + account.toString()
                         + ", authTokenType " + authTokenType
-                        + ", loginOptions " + loginOptions
+                        + ", loginOptionsKeys " + authOptions.keySet()
                         + ", notifyOnAuthFailure " + notifyOnAuthFailure;
             }
 
             @Override
             public void run() throws RemoteException {
-                
-                
-                mAuthenticator.getAuthToken(this, account, authTokenType, loginOptions);
+                mAuthenticator.getAuthToken(this, account, authTokenType, authOptions);
             }
 
             @Override
@@ -748,7 +818,7 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
 
 
 
-        final Bundle options = (optionsIn == null) ? new Bundle() : optionsIn;
+        final Bundle options = injectCallerIdentity(optionsIn, "addAccount", userId);
 
 
 
@@ -776,7 +846,7 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
         if (response == null) throw new IllegalArgumentException("response is null");
         if (accountType == null) throw new IllegalArgumentException("accountType is null");
 
-        final Bundle accountOptions = options == null ? new Bundle() : options;
+        final Bundle accountOptions = injectCallerIdentity(options, "addAccountAsUser", userId);
         BUserAccounts accounts = getUserAccounts(userId);
         new Session(accounts, response, accountType, expectActivityLaunch,
                 true, null, false, true) {
@@ -799,6 +869,10 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
     public void updateCredentials(IAccountManagerResponse response, Account account, String authTokenType, boolean expectActivityLaunch, Bundle loginOptions, int userId) throws RemoteException {
         if (response == null) throw new IllegalArgumentException("response is null");
         if (account == null) throw new IllegalArgumentException("account is null");
+        // 1.3.4: capture the virtual caller identity BEFORE clearing
+        // the Binder identity (after the clear, calling pid/uid are the
+        // server's own), and null-guard loginOptions.
+        final Bundle credOptions = injectCallerIdentity(loginOptions, "updateCredentials", userId);
         long identityToken = Binder.clearCallingIdentity();
         try {
             BUserAccounts accounts = getUserAccounts(userId);
@@ -806,14 +880,14 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
                     true, account.name, false, true) {
                 @Override
                 public void run() throws RemoteException {
-                    mAuthenticator.updateCredentials(this, account, authTokenType, loginOptions);
+                    mAuthenticator.updateCredentials(this, account, authTokenType, credOptions);
                 }
                 @Override
                 protected String toDebugString(long now) {
                     return super.toDebugString(now) + ", updateCredentials"
                             + ", " + account
                             + ", authTokenType " + authTokenType
-                            + ", loginOptions " + loginOptions;
+                            + ", loginOptionsKeys " + credOptions.keySet();
                 }
             }.bind();
         } finally {
@@ -1302,18 +1376,45 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
             String callingPackage,
             int userId) {
 
+        // 1.3.4: this used to return SILENTLY when a choose-account
+        // step was needed - the caller (GoogleSignIn above all) waited
+        // on a response that never came and login hung. There is no
+        // virtual ChooseAccountActivity to hand back as KEY_INTENT, so
+        // answer with an error the SDK can fall back from instead.
+        if (accounts == null) {
+            DiagLog.log("account handleGetAccountsResult caller=" + callingPackage
+                    + " userId=" + userId + " result=onError null-accounts");
+            try {
+                response.onError(AccountManager.ERROR_CODE_INVALID_RESPONSE,
+                        "null account list");
+            } catch (RemoteException e) {
+                Slog.w(TAG, "Failed to report error back to the client." + e);
+            }
+            return;
+        }
         if (needToStartChooseAccountActivity(accounts, callingPackage, userId)) {
-
+            DiagLog.log("account handleGetAccountsResult caller=" + callingPackage
+                    + " userId=" + userId + " accounts=" + accounts.length
+                    + " result=onError choose-account-unavailable");
+            try {
+                response.onError(AccountManager.ERROR_CODE_INVALID_RESPONSE,
+                        "choose account activity unavailable in container");
+            } catch (RemoteException e) {
+                Slog.w(TAG, "Failed to report error back to the client." + e);
+            }
             return;
         }
         if (accounts.length == 1) {
             Bundle bundle = new Bundle();
             bundle.putString(AccountManager.KEY_ACCOUNT_NAME, accounts[0].name);
             bundle.putString(AccountManager.KEY_ACCOUNT_TYPE, accounts[0].type);
+            DiagLog.log("account handleGetAccountsResult caller=" + callingPackage
+                    + " userId=" + userId + " accounts=1 result=onResult single");
             onResult(response, bundle);
             return;
         }
-        
+        DiagLog.log("account handleGetAccountsResult caller=" + callingPackage
+                + " userId=" + userId + " accounts=0 result=onResult empty");
         onResult(response, new Bundle());
     }
 
@@ -1833,8 +1934,23 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
             }
             if (!bindToAuthenticator(mAccountType)) {
                 Log.d(TAG, "bind attempt failed for " + toDebugString());
+                DiagLog.log("account session bind FAIL type=" + mAccountType
+                        + " expectLaunch=" + mExpectActivityLaunch
+                        + " result=onError bind-failure");
                 onError(AccountManager.ERROR_CODE_REMOTE_EXCEPTION, "bind failure");
+                return;
             }
+            // 1.3.4: schedule the session timeout so a stuck
+            // authenticator answers onError instead of hanging the
+            // caller forever. close() already cancels it via
+            // cancelTimeout().
+            long timeoutMs = mExpectActivityLaunch
+                    ? SESSION_LAUNCH_TIMEOUT_MS : SESSION_TIMEOUT_MS;
+            mHandler.sendMessageDelayed(
+                    Message.obtain(mHandler, MESSAGE_TIMED_OUT, this), timeoutMs);
+            DiagLog.log("account session bind OK type=" + mAccountType
+                    + " expectLaunch=" + mExpectActivityLaunch
+                    + " timeoutMs=" + timeoutMs);
         }
 
         private void unbind() {
@@ -1879,6 +1995,9 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
         public abstract void run() throws RemoteException;
 
         public void onTimedOut() {
+            DiagLog.log("account session TIMEOUT type=" + mAccountType
+                    + " expectLaunch=" + mExpectActivityLaunch
+                    + " result=onError timeout");
             IAccountManagerResponse response = getResponseAndClose();
             if (response != null) {
                 try {
