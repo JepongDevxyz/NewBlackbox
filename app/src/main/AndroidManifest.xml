@@ -26,7 +26,16 @@
         <activity
             android:name=".view.fake.FollowMyLocationOverlay"
             android:exported="false" />
-        <activity android:name=".view.clones.OAuthWebActivity" android:exported="false" />
+        <!-- 1.3.4: dedicated :oauth process so the WebView data-directory
+             suffix (per caller package + clone userId) can isolate cookies
+             per clone; a WebView in the main process would share one cookie
+             jar across every clone login. configChanges keeps a rotation
+             from reloading the login page and losing the flow. -->
+        <activity
+            android:name=".view.clones.OAuthWebActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="false"
+            android:process=":oauth" />
         <activity android:name=".view.clones.ClonesActivity" />
         <activity android:name=".view.clones.DiagLogActivity" />
         <activity android:name=".view.setting.SettingActivity" />
